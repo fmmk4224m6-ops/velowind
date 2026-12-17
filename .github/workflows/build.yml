@@ -23,7 +23,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4.0.4
       - name: Test and build
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - name: Keep the app file with this build
