@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ExtensionInfo
+    displayName="@string/app_name"
+    icon="@drawable/ic_velowind"
+    id="velowind"
+    scansDevices="false">
+    <DataType
+        description="@string/wind_gauge_description"
+        displayName="@string/wind_gauge"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="wind-gauge" />
+    <DataType
+        description="@string/headwind_description"
+        displayName="@string/headwind"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="headwind" />
+    <DataType
+        description="@string/wind_speed_description"
+        displayName="@string/wind_speed"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="wind-speed" />
+    <DataType
+        description="@string/rain_description"
+        displayName="@string/rain"
+        graphical="true"
+        icon="@drawable/ic_rain"
+        typeId="rain" />
+</ExtensionInfo>

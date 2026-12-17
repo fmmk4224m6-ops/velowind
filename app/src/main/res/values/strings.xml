@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Velowind</string>
+    <string name="main_text">Velowind %1$s\n\nAdd the Velowind fields to a ride page: Profiles → Pages → add a field → Velowind.\n\nWeather updates through Wi-Fi or your phone (Hammerhead Companion app).</string>
+    <string name="wind_gauge">Wind gauge</string>
+    <string name="wind_gauge_description">Wind speed and where the wind hits you. Orange = headwind, green = tailwind.</string>
+    <string name="headwind">Headwind / tailwind</string>
+    <string name="headwind_description">How much of the wind is against you or behind you, in km/h.</string>
+    <string name="wind_speed">Wind speed</string>
+    <string name="wind_speed_description">Wind speed in km/h, coloured by headwind or tailwind.</string>
+    <string name="rain">Rain next 2 h</string>
+    <string name="rain_description">Rain in the next 2 hours with clock times. Darker blue = heavier rain.</string>
+</resources>

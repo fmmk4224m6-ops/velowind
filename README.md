@@ -1,0 +1,46 @@
+# Velowind
+
+Weather for cycling, as data fields on the Hammerhead Karoo 3.
+
+## Fields (version 0.1)
+
+| Field | What it shows |
+|---|---|
+| Wind gauge | Wind speed in the middle of a tick ring. An arc and dot show where the wind hits you, from your heading at the top. Orange = headwind, green = tailwind. Gusts beside it on wide fields. |
+| Headwind / tailwind | One number: how much of the wind is against you (orange) or behind you (green), in km/h. |
+| Wind speed | One number: wind speed in km/h, orange or green as above. |
+| Rain next 2 h | Pill bars for each 15 minutes, darker blue for heavier rain, with clock times. "Starts in N min" turns orange under 30 min and red under 15. |
+
+Colours follow the Karoo's day/night mode.
+
+## How the data updates
+
+- The relative wind direction is worked out on the Karoo from its GPS heading every second, so it follows every turn without internet.
+- Weather comes from [Open-Meteo](https://open-meteo.com) (free for non-commercial use) every 10 minutes, or after 5 km. The Karoo downloads it over Wi-Fi or through the phone running the Hammerhead Companion app.
+- If there is no connection, the fields keep the last forecast.
+
+## Install on the Karoo
+
+Every push to `main` builds the app on GitHub Actions and attaches `app-release.apk` to the **latest** release.
+
+- **Repository public:** in the Hammerhead Companion app on your phone, use *Sideload app* with the APK link from the release page.
+- **Repository private:** download the APK from the release (or from the build's artifacts) and install it with `adb install -r app-release.apk` while the Karoo is connected over USB.
+
+Then on the Karoo: Profiles → choose a profile → Pages → add a field → Velowind.
+
+## Build locally
+
+You need the Android SDK and a GitHub token with `read:packages` (Hammerhead publishes the Karoo library on GitHub Packages). Put in `~/.gradle/gradle.properties`:
+
+```
+gpr.user=YOUR_GITHUB_USER
+gpr.key=YOUR_TOKEN
+```
+
+Then run `./gradlew assembleRelease`.
+
+The signing key `app/velowind-dev.keystore` is a development key kept in the repository, so new builds install over old ones. Replace it before publishing the app to others.
+
+## Credits
+
+Built on Hammerhead's [karoo-ext](https://github.com/hammerheadnav/karoo-ext) (Apache 2.0). The Gradle wrapper comes from Hammerhead's extension template.
