@@ -21,7 +21,7 @@ import io.hammerhead.karooext.models.ViewConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
@@ -74,14 +74,16 @@ abstract class BitmapField(
         val w = config.viewSize.first.coerceIn(1, MAX_PX)
         val h = config.viewSize.second.coerceIn(1, MAX_PX)
         val job = CoroutineScope(Dispatchers.IO).launch {
-            combine(repo.weather, repo.heading, ticker) { _, _, _ -> }.collect {
+            // Always draw the newest heading and weather, once a second (the most the Karoo accepts).
+            // Nothing is queued, so the picture never falls behind your turns.
+            while (isActive) {
+                val started = System.currentTimeMillis()
                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 draw(Canvas(bitmap), w, h, Palette.forContext(context), currentState(config.preview))
                 val views = RemoteViews(context.packageName, R.layout.field_image)
                 views.setImageViewBitmap(R.id.field_image, bitmap)
                 emitter.updateView(views)
-                // The Karoo accepts at most one picture a second.
-                delay(1000)
+                delay((FRAME_MS - (System.currentTimeMillis() - started)).coerceAtLeast(50))
             }
         }
         emitter.setCancellable { job.cancel() }
@@ -89,5 +91,6 @@ abstract class BitmapField(
 
     companion object {
         private const val MAX_PX = 800
+        private const val FRAME_MS = 1000L
     }
 }

@@ -96,7 +96,7 @@ object Draw {
         }
         val np = paint(color, radius * 0.62f, light).apply { textAlign = Paint.Align.CENTER }
         c.drawText(speed.roundToInt().toString(), cx, cy + np.textSize * 0.3f, np)
-        val up = paint(p.muted, radius * 0.15f).apply { textAlign = Paint.Align.CENTER }
+        val up = paint(p.muted, (radius * 0.15f).coerceAtLeast(12f)).apply { textAlign = Paint.Align.CENTER }
         c.drawText("km/h", cx, cy + np.textSize * 0.3f + up.textSize * 1.3f, up)
     }
 
@@ -115,74 +115,97 @@ object Draw {
         val big = min(h * 0.2f, (w - x) / 5f)
         val kindWord = when (s.rel?.kind) { WindKind.HEAD -> "Headwind"; WindKind.TAIL -> "Tailwind"; null -> "No heading" }
         val side = s.rel?.let { "from ${it.sideLabel}" } ?: "start riding"
-        label(c, side, x, cy - big * 0.9f, big * 0.36f, p)
+        label(c, side, x, cy - big * 0.9f, (big * 0.36f).coerceAtLeast(MIN_TEXT), p)
         c.drawText(kindWord, x, cy + big * 0.35f, paint(kindColor(p, s.rel?.kind), big, light))
-        c.drawText("Gusts ${wx.gustKmh.roundToInt()} km/h", x, cy + big * 1.2f, paint(p.muted, big * 0.45f, light))
+        c.drawText("Gusts ${wx.gustKmh.roundToInt()} km/h", x, cy + big * 1.2f, paint(p.muted, (big * 0.45f).coerceAtLeast(MIN_TEXT), light))
     }
 
-    /** A single number with a label, coloured by headwind/tailwind. */
+    /** A single number with a label, coloured by headwind/tailwind. The number fills whatever room the field has. */
     fun number(c: Canvas, w: Int, h: Int, p: Palette, title: String, value: String, unit: String, color: Int) {
         background(c, p)
-        val pad = min(w, h) * 0.1f
-        label(c, title, pad, pad + h * 0.14f, h * 0.14f, p)
-        val vp = paint(color, h * 0.5f, light)
-        val vy = h - pad
-        c.drawText(value, pad, vy, vp)
-        val up = paint(p.muted, h * 0.16f)
-        c.drawText(unit, pad + vp.measureText(value) + pad * 0.4f, vy, up)
+        val pad = min(w, h) * 0.08f
+        val labelSize = (h * 0.13f).coerceIn(MIN_TEXT, 26f)
+        label(c, title, pad, pad + labelSize, labelSize, p)
+        val room = h - 2 * pad - labelSize * 1.3f
+        var size = room * 1.3f
+        val vp = paint(color, size, light)
+        val up = paint(p.muted, (size * 0.28f).coerceAtLeast(MIN_TEXT))
+        val gap = pad * 0.4f
+        val needed = vp.measureText(value) + gap + up.measureText(unit)
+        if (needed > w - 2 * pad) {
+            size *= (w - 2 * pad) / needed
+            vp.textSize = size
+            up.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT)
+        }
+        val baseline = h - pad
+        c.drawText(value, pad, baseline, vp)
+        c.drawText(unit, pad + vp.measureText(value) + gap, baseline, up)
     }
 
     /** Rain in the next 2 hours: pill bars that get darker as the rain gets heavier, with clock times below. */
     fun rain(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, "Waiting for weather…")
+        val wx = s.weather ?: return message(c, w, h, p, "Waiting…")
         background(c, p)
+        // Narrow fields (half the screen width or less) drop the title and show fewer times.
+        val compact = w < 320
         val pad = min(w, h) * 0.07f
-        val labelSize = h * 0.075f
-        label(c, "Rain · next 2 h", pad, pad + labelSize, labelSize, p)
+        val textSize = (h * 0.09f).coerceIn(MIN_TEXT, 26f)
         val mins = wx.minutesUntilRain(s.nowSec)
         val (lead, value) = when {
             mins == null -> "Dry for " to "2 h"
             mins == 0 -> "" to "Raining now"
-            else -> "Starts in " to "$mins min"
+            else -> (if (compact) "Rain in " else "Starts in ") to "$mins min"
         }
-        val hp = paint(p.text, h * 0.09f).apply { textAlign = Paint.Align.RIGHT }
-        val vp = paint(soonColor(p, mins), h * 0.09f).apply { textAlign = Paint.Align.RIGHT }
-        val rx = w - pad
-        c.drawText(value, rx, pad + labelSize, vp)
-        c.drawText(lead, rx - vp.measureText(value), pad + labelSize, hp)
+        val top = pad + textSize
+        val vp = paint(soonColor(p, mins), textSize)
+        val hp = paint(p.text, textSize)
+        if (compact) {
+            c.drawText(lead, pad, top, hp)
+            c.drawText(value, pad + hp.measureText(lead), top, vp)
+        } else {
+            label(c, "Rain · next 2 h", pad, top, textSize * 0.85f, p)
+            vp.textAlign = Paint.Align.RIGHT
+            hp.textAlign = Paint.Align.RIGHT
+            c.drawText(value, w - pad, top, vp)
+            c.drawText(lead, w - pad - vp.measureText(value), top, hp)
+        }
 
-        val timeSize = h * 0.07f
-        val chartTop = pad + labelSize + h * 0.12f
-        val chartBottom = h - pad - timeSize * 1.6f
+        val timeSize = (h * 0.075f).coerceIn(MIN_TEXT * 0.9f, 22f)
+        val chartTop = top + textSize * 0.9f
+        val chartBottom = h - pad - timeSize * 1.5f
         val chartH = chartBottom - chartTop
         val slots = wx.rain
-        if (slots.isEmpty()) return
+        if (slots.isEmpty() || chartH <= 0) return
         val gap = w * 0.015f
         val barW = (w - 2 * pad - gap * (slots.size - 1)) / slots.size
         val bar = paint(p.line)
         slots.forEachIndexed { i, slot ->
+            val dry = slot.mm < Weather.RAIN_THRESHOLD_MM
             val f = (slot.mm / HEAVY_MM).toFloat().coerceIn(0f, 1f)
-            val bh = if (slot.mm < Weather.RAIN_THRESHOLD_MM) barW * 0.5f else maxOf(barW, chartH * (0.15f + 0.85f * f))
-            bar.color = if (slot.mm < Weather.RAIN_THRESHOLD_MM) p.line else Palette.mix(p.rainLight, p.rainHeavy, 0.25f + 0.75f * f)
+            val bh = if (dry) min(barW * 0.4f, chartH * 0.15f) else maxOf(min(barW, chartH * 0.3f), chartH * (0.15f + 0.85f * f))
+            bar.color = if (dry) p.line else Palette.mix(p.rainLight, p.rainHeavy, 0.25f + 0.75f * f)
             val x = pad + i * (barW + gap)
-            c.drawRoundRect(RectF(x, chartBottom - bh, x + barW, chartBottom), barW / 2, barW / 2, bar)
+            val r = min(barW / 2, bh / 2)
+            c.drawRoundRect(RectF(x, chartBottom - bh, x + barW, chartBottom), r, r, bar)
         }
-        // Clock times under the chart: start, every 30 minutes, and the end.
+        // Clock times under the chart.
         val fmt = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
             timeZone = SimpleTimeZone(wx.utcOffsetSeconds * 1000, "forecast")
         }
         val tp = paint(p.muted, timeSize)
-        val ty = h - pad
-        val marks = (0..slots.size step 2)
+        val n = slots.size
+        val marks = if (compact) listOf(0, n / 2, n) else (0..n step 2).toList()
         for (i in marks) {
-            val t = if (i < slots.size) slots[i].time else slots.last().time + 900
-            val text = fmt.format(Date(t * 1000))
-            tp.textAlign = when (i) { 0 -> Paint.Align.LEFT; slots.size -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
-            val x = pad + i * (barW + gap) - if (i == slots.size) gap else 0f
-            c.drawText(text, x.coerceAtMost(w - pad), ty, tp)
+            val t = if (i < n) slots[i].time else slots.last().time + 900
+            tp.textAlign = when (i) { 0 -> Paint.Align.LEFT; n -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
+            val x = if (i == n) w - pad else pad + i * (barW + gap) - if (i == 0) 0f else gap / 2
+            c.drawText(fmt.format(Date(t * 1000)), x, h - pad, tp)
         }
     }
 
     /** 2 mm in 15 minutes is drawn as the darkest blue. */
     private const val HEAVY_MM = 2.0
+
+    /** Smallest text drawn, in pixels, so small fields stay readable. */
+    private const val MIN_TEXT = 14f
 }

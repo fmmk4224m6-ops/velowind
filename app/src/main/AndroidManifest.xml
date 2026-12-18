@@ -28,5 +28,10 @@
                 android:name="io.hammerhead.karooext.EXTENSION_INFO"
                 android:resource="@xml/extension_info" />
         </service>
+
+        <!-- The Karoo checks this file and offers new Velowind versions in its app list. -->
+        <meta-data
+            android:name="io.hammerhead.karooext.MANIFEST_URL"
+            android:value="https://github.com/fmmk4224m6-ops/velowind/releases/download/latest/manifest.json" />
     </application>
 </manifest>

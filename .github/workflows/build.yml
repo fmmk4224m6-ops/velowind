@@ -26,6 +26,21 @@ jobs:
       - uses: android-actions/setup-android@v4.0.4
       - name: Test and build
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - name: Write the update manifest the Karoo reads
+        run: |
+          cat > manifest.json <<JSON
+          {
+            "label": "Velowind",
+            "packageName": "com.velowind",
+            "latestApkUrl": "https://github.com/${{ github.repository }}/releases/download/latest/app-release.apk",
+            "latestVersion": "0.1.${{ github.run_number }}",
+            "latestVersionCode": ${{ github.run_number }},
+            "developer": "Velowind",
+            "description": "Wind and rain for cycling: wind gauge, headwind/tailwind, wind speed and rain fields.",
+            "releaseNotes": "Latest build from GitHub."
+          }
+          JSON
+          cat manifest.json
       - name: Keep the app file with this build
         uses: actions/upload-artifact@v4
         with:
@@ -38,4 +53,6 @@ jobs:
           tag_name: latest
           name: Velowind (latest build)
           prerelease: true
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            manifest.json
