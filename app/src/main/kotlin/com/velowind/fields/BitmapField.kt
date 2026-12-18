@@ -34,6 +34,10 @@ abstract class BitmapField(
 
     abstract fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState)
 
+    /** True while drawing the sample shown in the Karoo's page editor. */
+    protected var previewing = false
+        private set
+
     /** The number this field stands for, so the Karoo can also use it as a plain numeric value. */
     open fun value(state: FieldState): Double? = null
 
@@ -79,6 +83,7 @@ abstract class BitmapField(
             while (isActive) {
                 val started = System.currentTimeMillis()
                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                previewing = config.preview
                 draw(Canvas(bitmap), w, h, Palette.forContext(context), currentState(config.preview))
                 val views = RemoteViews(context.packageName, R.layout.field_image)
                 views.setImageViewBitmap(R.id.field_image, bitmap)

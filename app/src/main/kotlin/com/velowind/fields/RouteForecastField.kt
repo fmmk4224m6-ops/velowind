@@ -1,0 +1,25 @@
+package com.velowind.fields
+
+import android.graphics.Canvas
+import com.velowind.render.Draw
+import com.velowind.render.FieldState
+import com.velowind.render.Palette
+import com.velowind.render.RouteDraw
+import com.velowind.route.RouteForecast
+import com.velowind.route.RouteRepository
+import com.velowind.weather.WeatherRepository
+
+/** Wind and rain along the route you are navigating, for the time you reach each part. Best as a large field. */
+class RouteForecastField(ext: String, repo: WeatherRepository, private val route: RouteRepository) :
+    BitmapField(ext, "route-forecast", repo) {
+
+    override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
+        if (previewing) return RouteDraw.draw(canvas, w, h, palette, RouteForecast.sample())
+        when (route.status()) {
+            RouteRepository.Status.NO_ROUTE -> Draw.message(canvas, w, h, palette, "Start a route")
+            RouteRepository.Status.LOADING -> Draw.message(canvas, w, h, palette, "Loading route forecast…")
+            RouteRepository.Status.READY -> route.chart(state.nowSec)?.let { RouteDraw.draw(canvas, w, h, palette, it) }
+                ?: Draw.message(canvas, w, h, palette, "Loading route forecast…")
+        }
+    }
+}

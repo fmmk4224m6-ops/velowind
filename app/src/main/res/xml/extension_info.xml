@@ -64,4 +64,10 @@
         graphical="true"
         icon="@drawable/ic_velowind"
         typeId="humidity" />
+    <DataType
+        description="@string/route_forecast_description"
+        displayName="@string/route_forecast"
+        graphical="true"
+        icon="@drawable/ic_rain"
+        typeId="route-forecast" />
 </ExtensionInfo>

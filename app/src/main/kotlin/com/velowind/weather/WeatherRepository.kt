@@ -2,9 +2,8 @@ package com.velowind.weather
 
 import android.location.Location
 import android.util.Log
+import com.velowind.net.KarooHttp
 import io.hammerhead.karooext.KarooSystemService
-import io.hammerhead.karooext.models.HttpResponseState
-import io.hammerhead.karooext.models.OnHttpResponse
 import io.hammerhead.karooext.models.OnLocationChanged
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -57,36 +56,12 @@ class WeatherRepository(private val karoo: KarooSystemService, private val scope
         if (!(stale || moved) || now - lastAttempt < 60_000) return
         fetching = true
         lastAttempt = now
-        get(Weather.url(loc.lat, loc.lng), onDone = { fetching = false }) { body ->
+        KarooHttp.get(karoo, Weather.url(loc.lat, loc.lng), onDone = { fetching = false }) { body ->
             val weather = Weather.parse(body, loc.lat, loc.lng, System.currentTimeMillis())
             _weather.value = weather.copy(aqi = current?.aqi)
-            get(Weather.airQualityUrl(loc.lat, loc.lng)) { aq ->
+            KarooHttp.get(karoo, Weather.airQualityUrl(loc.lat, loc.lng)) { aq ->
                 val aqi = Weather.parseAirQuality(aq)
                 _weather.value?.let { if (it.fetchedAt == weather.fetchedAt) _weather.value = it.copy(aqi = aqi) }
-            }
-        }
-    }
-
-    /** One GET through the Karoo's connection. [onBody] runs only for a 200 answer; [onDone] always runs. */
-    private fun get(url: String, onDone: () -> Unit = {}, onBody: (String) -> Unit) {
-        var consumerId: String? = null
-        consumerId = karoo.addConsumer<OnHttpResponse>(
-            OnHttpResponse.MakeHttpRequest("GET", url, waitForConnection = false),
-            onError = { msg ->
-                Log.w(TAG, "request failed: $msg")
-                onDone()
-            },
-        ) { event ->
-            val state = event.state
-            if (state is HttpResponseState.Complete) {
-                consumerId?.let { karoo.removeConsumer(it) }
-                val body = state.body
-                if (state.statusCode == 200 && body != null) {
-                    runCatching { onBody(String(body)) }.onFailure { Log.w(TAG, "could not read $url", it) }
-                } else {
-                    Log.w(TAG, "request: ${state.statusCode} ${state.error}")
-                }
-                onDone()
             }
         }
     }

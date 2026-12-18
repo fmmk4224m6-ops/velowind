@@ -8,6 +8,8 @@ import com.velowind.fields.NextRainField
 import com.velowind.fields.SunsetField
 import com.velowind.fields.UvField
 import com.velowind.fields.RainField
+import com.velowind.fields.RouteForecastField
+import com.velowind.route.RouteRepository
 import com.velowind.fields.WindGaugeField
 import com.velowind.fields.WindSpeedField
 import com.velowind.weather.WeatherRepository
@@ -22,6 +24,7 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val karoo by lazy { KarooSystemService(this) }
     private val repo by lazy { WeatherRepository(karoo, scope) }
+    private val route by lazy { RouteRepository(karoo, scope) }
 
     override val types by lazy {
         listOf(
@@ -35,6 +38,7 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
             AirQualityField(EXTENSION_ID, repo),
             FeelsLikeField(EXTENSION_ID, repo),
             HumidityField(EXTENSION_ID, repo),
+            RouteForecastField(EXTENSION_ID, repo, route),
         )
     }
 
@@ -42,6 +46,7 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
         super.onCreate()
         karoo.connect()
         repo.start()
+        route.start()
     }
 
     override fun onDestroy() {

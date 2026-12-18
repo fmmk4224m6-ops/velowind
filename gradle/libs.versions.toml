@@ -12,3 +12,4 @@ hammerhead-karoo-ext = { group = "io.hammerhead", name = "karoo-ext", version = 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version = "1.13.1" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { module = "junit:junit", version = "4.13.2" }
+org-json = { module = "org.json:json", version = "20240303" }

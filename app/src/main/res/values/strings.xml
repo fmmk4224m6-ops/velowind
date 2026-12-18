@@ -21,4 +21,6 @@
     <string name="feels_like_description">Feels-like temperature, with the air temperature.</string>
     <string name="humidity">Humidity</string>
     <string name="humidity_description">Relative humidity now.</string>
+    <string name="route_forecast">Route forecast</string>
+    <string name="route_forecast_description">Wind and rain along your route, for the time you reach each part. Use a large field.</string>
 </resources>

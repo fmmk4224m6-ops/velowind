@@ -52,4 +52,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+    // Real org.json for unit tests (the Android one is only a stub off-device).
+    testImplementation(libs.org.json)
 }
