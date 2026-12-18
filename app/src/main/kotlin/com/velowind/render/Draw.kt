@@ -120,7 +120,7 @@ object Draw {
         val room = w - x - pad
         val big = min(h * 0.2f, room / 4.2f)
         val kindWord = when (s.rel?.kind) { WindKind.HEAD -> "Headwind"; WindKind.TAIL -> "Tailwind"; null -> "No heading" }
-        val side = (s.rel?.let { "from ${it.sideLabel}" } ?: "start riding").uppercase(Locale.getDefault())
+        val side = (s.rel?.let { it.sideLabel } ?: "start riding").uppercase(Locale.getDefault())
         val sideP = fit(paint(p.muted, (big * 0.36f).coerceAtLeast(MIN_TEXT)).apply { letterSpacing = 0.08f }, side, room)
         val kindP = fit(paint(kindColor(p, s.rel?.kind), big, light), kindWord, room)
         val gust = "Gusts ${wx.gustKmh.roundToInt()} km/h"

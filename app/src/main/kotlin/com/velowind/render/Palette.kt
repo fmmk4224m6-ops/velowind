@@ -13,7 +13,7 @@ data class Palette(
         val NIGHT = Palette(
             bg = c("#000000"), line = c("#2A2F36"), text = c("#F2F4F7"), muted = c("#A7B0BB"),
             tick = c("#3A4048"), tickMajor = c("#9AA4B2"), green = c("#5CCB7E"), orange = c("#F0A04B"),
-            red = c("#F0645A"), rainLight = c("#2E4A75"), rainHeavy = c("#8DB8FF"),
+            red = c("#F0645A"), rainLight = c("#A9C6F6"), rainHeavy = c("#2F6BFF"),
         )
         val DAY = Palette(
             bg = c("#FFFFFF"), line = c("#E1E5EA"), text = c("#15181D"), muted = c("#5C6570"),

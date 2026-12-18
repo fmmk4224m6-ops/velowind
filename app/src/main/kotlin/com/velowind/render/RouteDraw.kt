@@ -82,7 +82,7 @@ object RouteDraw {
             val pts = chart.distM.indices.map { i -> xAt(chart.distM[i]) to (mid + (chart.headwindKmh[i] / maxAbs).toFloat() * amp) }
             val curve = smooth(pts)
             val area = Path(curve).apply { lineTo(right, mid); lineTo(left, mid); close() }
-            val fill = paint(0).apply {
+            val fill = paint(Color.BLACK).apply {
                 shader = LinearGradient(
                     0f, mid - amp, 0f, mid + amp,
                     intArrayOf(alpha(p.green, 210), alpha(p.green, 25), alpha(p.orange, 25), alpha(p.orange, 210)),
@@ -91,7 +91,7 @@ object RouteDraw {
             }
             c.drawLine(left, mid, right, mid, paint(p.line).apply { strokeWidth = 2f })
             c.drawPath(area, fill)
-            val stroke = paint(0).apply {
+            val stroke = paint(Color.BLACK).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = max(3f, text * 0.18f)
                 strokeCap = Paint.Cap.ROUND
@@ -104,7 +104,7 @@ object RouteDraw {
             val pts = chart.distM.indices.map { i -> xAt(chart.distM[i]) to (chartBottom - (chart.rainMm[i] / maxMm).toFloat() * span * 0.95f) }
             val curve = smooth(pts)
             val area = Path(curve).apply { lineTo(right, chartBottom); lineTo(left, chartBottom); close() }
-            val fill = paint(0).apply {
+            val fill = paint(Color.BLACK).apply {
                 shader = LinearGradient(0f, chartBottom, 0f, chartTop, p.rainLight, p.rainHeavy, Shader.TileMode.CLAMP)
             }
             c.drawLine(left, chartBottom, right, chartBottom, paint(p.line).apply { strokeWidth = 2f })
