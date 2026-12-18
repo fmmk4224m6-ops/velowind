@@ -9,4 +9,16 @@
     <string name="wind_speed_description">Wind speed in km/h, coloured by headwind or tailwind.</string>
     <string name="rain">Rain next 2 h</string>
     <string name="rain_description">Rain in the next 2 hours with clock times. Darker blue = heavier rain.</string>
+    <string name="next_rain">Next rain</string>
+    <string name="next_rain_description">Minutes until rain starts. Red under 15 min, orange under 30.</string>
+    <string name="sunset">Sunset</string>
+    <string name="sunset_description">Sunset time and the daylight you have left.</string>
+    <string name="uv">UV index</string>
+    <string name="uv_description">UV index now. Green low, orange moderate, red high.</string>
+    <string name="air_quality">Air quality</string>
+    <string name="air_quality_description">European air quality index now. Lower is cleaner.</string>
+    <string name="feels_like">Feels like</string>
+    <string name="feels_like_description">Feels-like temperature, with the air temperature.</string>
+    <string name="humidity">Humidity</string>
+    <string name="humidity_description">Relative humidity now.</string>
 </resources>

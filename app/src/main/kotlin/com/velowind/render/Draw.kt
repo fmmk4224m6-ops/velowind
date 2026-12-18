@@ -44,6 +44,11 @@ object Draw {
         else -> p.green
     }
 
+    /** Clock time (HH:mm) at the forecast location. */
+    fun clock(epochSec: Long, utcOffsetSeconds: Int): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).apply { timeZone = SimpleTimeZone(utcOffsetSeconds * 1000, "forecast") }
+            .format(Date(epochSec * 1000))
+
     fun background(c: Canvas, p: Palette) = c.drawColor(p.bg)
 
     fun message(c: Canvas, w: Int, h: Int, p: Palette, text: String) {
@@ -112,20 +117,38 @@ object Draw {
         gauge(c, cx, cy, r, p, wx.windSpeedKmh, s.rel)
         if (!wide) return
         val x = cx + r + pad * 1.4f
-        val big = min(h * 0.2f, (w - x) / 5f)
+        val room = w - x - pad
+        val big = min(h * 0.2f, room / 4.2f)
         val kindWord = when (s.rel?.kind) { WindKind.HEAD -> "Headwind"; WindKind.TAIL -> "Tailwind"; null -> "No heading" }
-        val side = s.rel?.let { "from ${it.sideLabel}" } ?: "start riding"
-        label(c, side, x, cy - big * 0.9f, (big * 0.36f).coerceAtLeast(MIN_TEXT), p)
-        c.drawText(kindWord, x, cy + big * 0.35f, paint(kindColor(p, s.rel?.kind), big, light))
-        c.drawText("Gusts ${wx.gustKmh.roundToInt()} km/h", x, cy + big * 1.2f, paint(p.muted, (big * 0.45f).coerceAtLeast(MIN_TEXT), light))
+        val side = (s.rel?.let { "from ${it.sideLabel}" } ?: "start riding").uppercase(Locale.getDefault())
+        val sideP = fit(paint(p.muted, (big * 0.36f).coerceAtLeast(MIN_TEXT)).apply { letterSpacing = 0.08f }, side, room)
+        val kindP = fit(paint(kindColor(p, s.rel?.kind), big, light), kindWord, room)
+        val gust = "Gusts ${wx.gustKmh.roundToInt()} km/h"
+        val gustP = fit(paint(p.muted, (big * 0.45f).coerceAtLeast(MIN_TEXT), light), gust, room)
+        c.drawText(side, x, cy - big * 0.9f, sideP)
+        c.drawText(kindWord, x, cy + big * 0.35f, kindP)
+        c.drawText(gust, x, cy + big * 1.2f, gustP)
+    }
+
+    /** Shrinks [paint]'s text size until [text] fits in [maxW] pixels (never below 10 px). */
+    private fun fit(paint: Paint, text: String, maxW: Float): Paint {
+        val wNow = paint.measureText(text)
+        if (wNow > maxW && wNow > 0) paint.textSize = (paint.textSize * maxW / wNow).coerceAtLeast(10f)
+        return paint
     }
 
     /** A single number with a label, coloured by headwind/tailwind. The number fills whatever room the field has. */
-    fun number(c: Canvas, w: Int, h: Int, p: Palette, title: String, value: String, unit: String, color: Int) {
+    fun number(c: Canvas, w: Int, h: Int, p: Palette, title: String, value: String, unit: String, color: Int, sub: String? = null) {
         background(c, p)
         val pad = min(w, h) * 0.08f
         val labelSize = (h * 0.13f).coerceIn(MIN_TEXT, 26f)
         label(c, title, pad, pad + labelSize, labelSize, p)
+        if (sub != null) {
+            // Small extra line, top right, shrunk to the space the title leaves.
+            val titleW = paint(p.muted, labelSize).apply { letterSpacing = 0.08f }.measureText(title.uppercase(Locale.getDefault()))
+            val sp = fit(paint(p.muted, labelSize).apply { textAlign = Paint.Align.RIGHT }, sub, w - 3 * pad - titleW)
+            c.drawText(sub, w - pad, pad + labelSize, sp)
+        }
         val room = h - 2 * pad - labelSize * 1.3f
         var size = room * 1.3f
         val vp = paint(color, size, light)

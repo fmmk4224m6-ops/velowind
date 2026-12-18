@@ -28,4 +28,40 @@
         graphical="true"
         icon="@drawable/ic_rain"
         typeId="rain" />
+    <DataType
+        description="@string/next_rain_description"
+        displayName="@string/next_rain"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="next-rain" />
+    <DataType
+        description="@string/sunset_description"
+        displayName="@string/sunset"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="sunset" />
+    <DataType
+        description="@string/uv_description"
+        displayName="@string/uv"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="uv" />
+    <DataType
+        description="@string/air_quality_description"
+        displayName="@string/air_quality"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="air-quality" />
+    <DataType
+        description="@string/feels_like_description"
+        displayName="@string/feels_like"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="feels-like" />
+    <DataType
+        description="@string/humidity_description"
+        displayName="@string/humidity"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="humidity" />
 </ExtensionInfo>

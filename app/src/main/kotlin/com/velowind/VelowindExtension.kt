@@ -1,6 +1,12 @@
 package com.velowind
 
+import com.velowind.fields.AirQualityField
+import com.velowind.fields.FeelsLikeField
 import com.velowind.fields.HeadwindField
+import com.velowind.fields.HumidityField
+import com.velowind.fields.NextRainField
+import com.velowind.fields.SunsetField
+import com.velowind.fields.UvField
 import com.velowind.fields.RainField
 import com.velowind.fields.WindGaugeField
 import com.velowind.fields.WindSpeedField
@@ -23,6 +29,12 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
             HeadwindField(EXTENSION_ID, repo),
             WindSpeedField(EXTENSION_ID, repo),
             RainField(EXTENSION_ID, repo),
+            NextRainField(EXTENSION_ID, repo),
+            SunsetField(EXTENSION_ID, repo),
+            UvField(EXTENSION_ID, repo),
+            AirQualityField(EXTENSION_ID, repo),
+            FeelsLikeField(EXTENSION_ID, repo),
+            HumidityField(EXTENSION_ID, repo),
         )
     }
 

@@ -57,26 +57,36 @@ class WeatherRepository(private val karoo: KarooSystemService, private val scope
         if (!(stale || moved) || now - lastAttempt < 60_000) return
         fetching = true
         lastAttempt = now
+        get(Weather.url(loc.lat, loc.lng), onDone = { fetching = false }) { body ->
+            val weather = Weather.parse(body, loc.lat, loc.lng, System.currentTimeMillis())
+            _weather.value = weather.copy(aqi = current?.aqi)
+            get(Weather.airQualityUrl(loc.lat, loc.lng)) { aq ->
+                val aqi = Weather.parseAirQuality(aq)
+                _weather.value?.let { if (it.fetchedAt == weather.fetchedAt) _weather.value = it.copy(aqi = aqi) }
+            }
+        }
+    }
+
+    /** One GET through the Karoo's connection. [onBody] runs only for a 200 answer; [onDone] always runs. */
+    private fun get(url: String, onDone: () -> Unit = {}, onBody: (String) -> Unit) {
         var consumerId: String? = null
         consumerId = karoo.addConsumer<OnHttpResponse>(
-            OnHttpResponse.MakeHttpRequest("GET", Weather.url(loc.lat, loc.lng), waitForConnection = false),
+            OnHttpResponse.MakeHttpRequest("GET", url, waitForConnection = false),
             onError = { msg ->
-                Log.w(TAG, "weather request failed: $msg")
-                fetching = false
+                Log.w(TAG, "request failed: $msg")
+                onDone()
             },
         ) { event ->
             val state = event.state
             if (state is HttpResponseState.Complete) {
-                fetching = false
                 consumerId?.let { karoo.removeConsumer(it) }
                 val body = state.body
                 if (state.statusCode == 200 && body != null) {
-                    runCatching { Weather.parse(String(body), loc.lat, loc.lng, System.currentTimeMillis()) }
-                        .onSuccess { _weather.value = it }
-                        .onFailure { Log.w(TAG, "could not read weather", it) }
+                    runCatching { onBody(String(body)) }.onFailure { Log.w(TAG, "could not read $url", it) }
                 } else {
-                    Log.w(TAG, "weather request: ${state.statusCode} ${state.error}")
+                    Log.w(TAG, "request: ${state.statusCode} ${state.error}")
                 }
+                onDone()
             }
         }
     }

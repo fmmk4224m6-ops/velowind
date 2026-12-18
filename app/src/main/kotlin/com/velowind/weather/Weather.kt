@@ -22,6 +22,13 @@ data class Weather(
     val rain: List<RainSlot>,
     /** Offset from UTC at the forecast location, so times can be shown in local time. */
     val utcOffsetSeconds: Int,
+    val humidityPct: Double = Double.NaN,
+    val uvIndex: Double = Double.NaN,
+    /** Today's sunrise and sunset, epoch seconds. */
+    val sunrise: Long? = null,
+    val sunset: Long? = null,
+    /** European air quality index (0 = clean, 100+ = extremely poor), from a second request. */
+    val aqi: Int? = null,
 ) {
     /** Minutes until rain starts, 0 if it is raining now, null if dry for the whole forecast. */
     fun minutesUntilRain(nowEpochSec: Long): Int? {
@@ -35,9 +42,19 @@ data class Weather(
 
         fun url(lat: Double, lng: Double): String =
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(java.util.Locale.US, lat, lng) +
-                "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature" +
+                "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature,relative_humidity_2m,uv_index" +
+                "&daily=sunrise,sunset&forecast_days=1" +
                 "&minutely_15=precipitation&forecast_minutely_15=8" +
                 "&wind_speed_unit=kmh&timeformat=unixtime&timezone=auto"
+
+        fun airQualityUrl(lat: Double, lng: Double): String =
+            "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f".format(java.util.Locale.US, lat, lng) +
+                "&current=european_aqi&timeformat=unixtime"
+
+        fun parseAirQuality(json: String): Int? {
+            val current = JSONObject(json).optJSONObject("current") ?: return null
+            return if (current.isNull("european_aqi")) null else current.getDouble("european_aqi").toInt()
+        }
 
         fun parse(json: String, lat: Double, lng: Double, now: Long): Weather {
             val root = JSONObject(json)
@@ -59,6 +76,10 @@ data class Weather(
                 feelsLikeC = current.optDouble("apparent_temperature", Double.NaN),
                 rain = rain,
                 utcOffsetSeconds = root.optInt("utc_offset_seconds", 0),
+                humidityPct = current.optDouble("relative_humidity_2m", Double.NaN),
+                uvIndex = current.optDouble("uv_index", Double.NaN),
+                sunrise = root.optJSONObject("daily")?.optJSONArray("sunrise")?.optLong(0)?.takeIf { it > 0 },
+                sunset = root.optJSONObject("daily")?.optJSONArray("sunset")?.optLong(0)?.takeIf { it > 0 },
             )
         }
 
@@ -66,7 +87,10 @@ data class Weather(
         fun sample(now: Long): Weather {
             val start = now - now % 900
             val mm = listOf(0.0, 0.0, 0.0, 0.4, 1.2, 2.1, 0.9, 0.2)
-            return Weather(now, 0.0, 0.0, 18.0, 80.0, 27.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v) }, 0)
+            return Weather(
+                now, 0.0, 0.0, 18.0, 80.0, 27.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v) }, 0,
+                humidityPct = 72.0, uvIndex = 2.0, sunrise = now - 6 * 3600, sunset = now + 6720, aqi = 18,
+            )
         }
     }
 }
