@@ -70,4 +70,52 @@
         graphical="true"
         icon="@drawable/ic_rain"
         typeId="route-forecast" />
+    <DataType
+        description="@string/dbl_headwind_gust_description"
+        displayName="@string/dbl_headwind_gust"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-headwind-gust" />
+    <DataType
+        description="@string/dbl_rain_description"
+        displayName="@string/dbl_rain"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-rain" />
+    <DataType
+        description="@string/dbl_feels_air_description"
+        displayName="@string/dbl_feels_air"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-feels-air" />
+    <DataType
+        description="@string/dbl_daylight_eta_description"
+        displayName="@string/dbl_daylight_eta"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-daylight-eta" />
+    <DataType
+        description="@string/dbl_speed_wind_description"
+        displayName="@string/dbl_speed_wind"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-speed-wind" />
+    <DataType
+        description="@string/dbl_power_wind_description"
+        displayName="@string/dbl_power_wind"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-power-wind" />
+    <DataType
+        description="@string/dbl_dest_rain_description"
+        displayName="@string/dbl_dest_rain"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-dest-rain" />
+    <DataType
+        description="@string/dbl_eta_sunset_description"
+        displayName="@string/dbl_eta_sunset"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="dbl-eta-sunset" />
 </ExtensionInfo>

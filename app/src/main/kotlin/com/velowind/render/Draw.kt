@@ -131,6 +131,69 @@ object Draw {
     }
 
     /** Shrinks [paint]'s text size until [text] fits in [maxW] pixels (never below 10 px). */
+    /** The second value of a double field: a number and a word, each with its own shorter form for small fields. */
+    data class Second(val value: String, val word: String, val shortWord: String = word, val wordColor: Int? = null)
+
+    /**
+     * Double field: title top left, the main value big in its colour, and a smaller second value
+     * beside it on the same line, right-aligned. When room runs out the main unit goes first,
+     * then the shorter title and word, then everything shrinks together.
+     */
+    fun double(
+        c: Canvas, w: Int, h: Int, p: Palette,
+        title: String, shortTitle: String,
+        value: String, unit: String, color: Int,
+        second: Second,
+    ) {
+        background(c, p)
+        val pad = min(w, h) * 0.08f
+        val labelSize = (h * 0.13f).coerceIn(MIN_TEXT, 26f)
+        val lp = paint(p.muted, labelSize).apply { letterSpacing = 0.08f }
+        val fullTitle = title.uppercase(Locale.getDefault())
+        val avail = w - 2 * pad
+        val shown = if (lp.measureText(fullTitle) <= avail) title else shortTitle
+        label(c, shown, pad, pad + labelSize, fit(lp, shown.uppercase(Locale.getDefault()), avail).textSize, p)
+
+        val room = h - 2 * pad - labelSize * 1.3f
+        var size = room * 1.3f
+        val vp = paint(color, size, light)
+        val up = paint(p.muted, 0f)
+        val sp = paint(p.muted, 0f, light)
+        val wp = paint(second.wordColor ?: p.muted, 0f)
+        var u = unit
+        var word = second.word
+        fun sizes() {
+            vp.textSize = size
+            up.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT)
+            sp.textSize = (size * 0.46f).coerceAtLeast(MIN_TEXT)
+            wp.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT * 0.85f)
+        }
+        val gap = pad * 0.35f
+        fun needed(): Float {
+            val unitW = if (u.isEmpty()) 0f else gap + up.measureText(u)
+            val wordW = if (word.isEmpty()) 0f else gap * 0.6f + wp.measureText(word)
+            return vp.measureText(value) + unitW + gap * 2 + sp.measureText(second.value) + wordW
+        }
+        sizes()
+        if (needed() > avail) u = ""
+        if (needed() > avail) word = second.shortWord
+        if (needed() > avail) {
+            size *= avail / needed()
+            sizes()
+        }
+        val baseline = h - pad
+        c.drawText(value, pad, baseline, vp)
+        if (u.isNotEmpty()) c.drawText(u, pad + vp.measureText(value) + gap, baseline, up)
+        var x = w - pad
+        if (word.isNotEmpty()) {
+            wp.textAlign = Paint.Align.RIGHT
+            c.drawText(word, x, baseline, wp)
+            x -= wp.measureText(word) + gap * 0.6f
+        }
+        sp.textAlign = Paint.Align.RIGHT
+        c.drawText(second.value, x, baseline, sp)
+    }
+
     private fun fit(paint: Paint, text: String, maxW: Float): Paint {
         val wNow = paint.measureText(text)
         if (wNow > maxW && wNow > 0) paint.textSize = (paint.textSize * maxW / wNow).coerceAtLeast(10f)

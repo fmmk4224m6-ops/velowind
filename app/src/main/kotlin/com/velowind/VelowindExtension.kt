@@ -1,6 +1,15 @@
 package com.velowind
 
 import com.velowind.fields.AirQualityField
+import com.velowind.fields.DaylightEtaField
+import com.velowind.fields.DestinationRainField
+import com.velowind.fields.EtaSunsetField
+import com.velowind.fields.FeelsAirField
+import com.velowind.fields.HeadwindGustField
+import com.velowind.fields.PowerWindField
+import com.velowind.fields.RainAmountField
+import com.velowind.fields.SpeedWindField
+import com.velowind.ride.RideValues
 import com.velowind.fields.FeelsLikeField
 import com.velowind.fields.HeadwindField
 import com.velowind.fields.HumidityField
@@ -25,6 +34,7 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
     private val karoo by lazy { KarooSystemService(this) }
     private val repo by lazy { WeatherRepository(karoo, scope) }
     private val route by lazy { RouteRepository(karoo, scope) }
+    private val ride by lazy { RideValues(karoo) }
 
     override val types by lazy {
         listOf(
@@ -39,6 +49,14 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
             FeelsLikeField(EXTENSION_ID, repo),
             HumidityField(EXTENSION_ID, repo),
             RouteForecastField(EXTENSION_ID, repo, route),
+            HeadwindGustField(EXTENSION_ID, repo, ride),
+            RainAmountField(EXTENSION_ID, repo, ride),
+            FeelsAirField(EXTENSION_ID, repo, ride),
+            DaylightEtaField(EXTENSION_ID, repo, ride),
+            SpeedWindField(EXTENSION_ID, repo, ride),
+            PowerWindField(EXTENSION_ID, repo, ride),
+            DestinationRainField(EXTENSION_ID, repo, ride),
+            EtaSunsetField(EXTENSION_ID, repo, ride),
         )
     }
 
@@ -47,6 +65,7 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
         karoo.connect()
         repo.start()
         route.start()
+        ride.start()
     }
 
     override fun onDestroy() {

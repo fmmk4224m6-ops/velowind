@@ -11,6 +11,23 @@ Weather for cycling, as data fields on the Hammerhead Karoo 3.
 | Wind speed | One number: wind speed in km/h, orange or green as above. |
 | Rain next 2 h | Pill bars for each 15 minutes, darker blue for heavier rain, with clock times. "Starts in N min" turns orange under 30 min and red under 15. |
 
+### Double fields
+
+Two values in one field: the main value big and in its colour, a smaller second value beside it. On small fields the unit and some words get shorter so both values fit.
+
+| Field | Main value | Beside it |
+|---|---|---|
+| Double · Headwind + gusts | Headwind (orange) or tailwind (green) | Gusts |
+| Double · Next rain + amount | Minutes until rain (red under 15, orange under 30) | Rain expected in the next 2 h, mm |
+| Double · Feels like + air | Feels-like temperature | Air temperature |
+| Double · Daylight left + ETA | Daylight left: green if you arrive 30+ min before dark, orange within 30 min, red after dark | Arrival time (sunset time without a route) |
+| Double · Speed + headwind | Your speed (from the Karoo) | Headwind or tailwind |
+| Double · Power + headwind | Your power (from the Karoo) | Headwind or tailwind |
+| Double · To destination + rain | Distance to the finish (needs a route) | Minutes until rain |
+| Double · ETA + sunset | Arrival time (needs a route) | Sunset time |
+
+The idea of pairing two values in one field comes from [Karoo Doppio](https://github.com/alex-sysmetica/karoo-doppio); Velowind's double fields are its own design and code.
+
 Colours follow the Karoo's day/night mode.
 
 ## How the data updates

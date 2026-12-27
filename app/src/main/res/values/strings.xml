@@ -23,4 +23,20 @@
     <string name="humidity_description">Relative humidity now.</string>
     <string name="route_forecast">Route forecast</string>
     <string name="route_forecast_description">Wind and rain along your route, for the time you reach each part. Use a large field.</string>
+    <string name="dbl_headwind_gust">Double · Headwind + gusts</string>
+    <string name="dbl_headwind_gust_description">Headwind or tailwind now, with the gusts beside it.</string>
+    <string name="dbl_rain">Double · Next rain + amount</string>
+    <string name="dbl_rain_description">Minutes until rain, with the rain expected in the next 2 hours.</string>
+    <string name="dbl_feels_air">Double · Feels like + air</string>
+    <string name="dbl_feels_air_description">Feels-like temperature, with the air temperature.</string>
+    <string name="dbl_daylight_eta">Double · Daylight left + ETA</string>
+    <string name="dbl_daylight_eta_description">Daylight left, with your arrival time on the route. Green: home 30+ min before dark, orange: within 30 min, red: after dark.</string>
+    <string name="dbl_speed_wind">Double · Speed + headwind</string>
+    <string name="dbl_speed_wind_description">Your speed, with the headwind (orange) or tailwind (green).</string>
+    <string name="dbl_power_wind">Double · Power + headwind</string>
+    <string name="dbl_power_wind_description">Your power, with the headwind (orange) or tailwind (green).</string>
+    <string name="dbl_dest_rain">Double · To destination + rain</string>
+    <string name="dbl_dest_rain_description">Distance to the finish, with the minutes until rain. Needs a route.</string>
+    <string name="dbl_eta_sunset">Double · ETA + sunset</string>
+    <string name="dbl_eta_sunset_description">Your arrival time, with the sunset time. Needs a route.</string>
 </resources>
