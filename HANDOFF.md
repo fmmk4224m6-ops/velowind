@@ -15,7 +15,7 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
 
 - Code: https://github.com/fmmk4224m6-ops/velowind (public, branch `main`)
 - Design mockups: the "Velowind concept" canvas artifact in Claude, boards Main and V2 to V8
-- Current version: 0.1.8
+- Current version: 0.1.10 (second draft of the Karoo look)
 
 ## How it works
 
@@ -60,6 +60,7 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
   - Font: IBM Plex Sans Condensed, bundled under the OFL licence.
   - Layout: icon top-left, title top-right in capitals, main number bottom-right with no unit, second value bottom-left.
   - Long titles wrap onto two lines, using the Karoo's words where they exist (DIST REMAIN, ETA).
+  - Second draft (0.1.10): numbers in Regular weight filling the field, titles in Medium at Karoo size. The second value is a small label over its number, bottom left; in narrow fields (under 200 px) it moves under the title. Wind pairs get a small arrow showing where the wind blows.
   - Title text is white at night and black by day. Icons are mint (#7FD3B5 at night, #138A6A by day).
 - **Wind colours:** orange means headwind, green means tailwind. This applies to the number, the arc and dot, and the words. There is no wind-strength legend.
 - **Rain countdown colour:** red under 15 min, orange from 15 to 30 min, green from 30 min.

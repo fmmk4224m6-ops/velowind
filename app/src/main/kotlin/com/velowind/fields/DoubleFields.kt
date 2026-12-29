@@ -36,7 +36,7 @@ abstract class DoubleField(ext: String, typeId: String, repo: WeatherRepository,
     protected fun windSecond(p: Palette, rel: RelativeWind?): Second {
         if (rel == null) return Second("–", "wind")
         val word = if (rel.kind == WindKind.HEAD) "head" else "tail"
-        return Second(abs(rel.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(p, rel.kind))
+        return Second(abs(rel.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(p, rel.kind), arrowDeg = rel.relativeAngle)
     }
 
     protected fun waiting(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon, title: String, text: String = "Waiting…") =
@@ -68,7 +68,7 @@ class RainAmountField(ext: String, repo: WeatherRepository, ride: RideValues) : 
         Draw.number(
             canvas, w, h, palette, Icon.RAIN, "Next rain",
             main, Draw.soonColor(palette, mins),
-            if (mins == null) Second("2", "h") else Second(Pairs.mm(Pairs.rainAheadMm(wx, state.nowSec)), "mm"),
+            if (mins == null) Second("2 h", "dry for") else Second(Pairs.mm(Pairs.rainAheadMm(wx, state.nowSec)), "mm"),
         )
     }
 
@@ -137,7 +137,7 @@ class DestinationRainField(ext: String, repo: WeatherRepository, ride: RideValue
             state.weather == null -> Second("–", "rain")
             mins == null -> Second("", "dry", "dry", palette.green)
             mins == 0 -> Second("", "rain now", "rain", palette.red)
-            else -> Second(mins.toString(), "min rain", "rain", Draw.soonColor(palette, mins))
+            else -> Second(mins.toString(), "rain in", "rain", Draw.soonColor(palette, mins))
         }
         Draw.number(canvas, w, h, palette, Icon.ROUTE, "Dist remain", Pairs.km(dist), null, second)
     }
@@ -170,7 +170,7 @@ class PowerZoneField(ext: String, repo: WeatherRepository, ride: RideValues) : D
         val rel = state.rel
         val wind = rel?.let {
             val word = if (it.kind == WindKind.HEAD) "head" else "tail"
-            Second(abs(it.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(if (fill != null) Palette.NIGHT else palette, it.kind), pill = fill != null)
+            Second(abs(it.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(if (fill != null) Palette.NIGHT else palette, it.kind), pill = fill != null, arrowDeg = it.relativeAngle)
         } ?: windSecond(palette, null)
         Draw.number(canvas, w, h, palette, Icon.POWER, "3s power", watts?.roundToInt()?.toString() ?: "–", null, wind, fill)
     }

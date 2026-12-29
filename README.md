@@ -32,7 +32,7 @@ Two values in one field: the main value big and in its colour, a smaller second 
 
 ### Karoo look
 
-Every field uses the Karoo's layout: icon top left, title top right, main number bottom right, second value bottom left, in the Karoo's font (IBM Plex Sans Condensed). Long titles wrap onto two lines, like the Karoo's own.
+Every field uses the Karoo's layout: icon top left, title top right, main number bottom right, in the Karoo's font (IBM Plex Sans Condensed). Numbers fill the field like the Karoo's. A second value sits bottom left as a small label (GUST, AIR, ETA) over its number; in narrow fields it moves up under the title so the main number keeps its size. Where the wind is paired with speed or power, a small arrow shows where it blows. Long titles wrap onto two lines, like the Karoo's own.
 
 The idea of pairing two values in one field comes from [Karoo Doppio](https://github.com/alex-sysmetica/karoo-doppio); Velowind's double fields are its own design and code.
 

@@ -145,7 +145,7 @@ object Draw {
      */
     fun header(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, ink: Int = p.text, iconColor: Int = p.icon): Header {
         val pad = min(w, h) * 0.06f
-        val ts = min(w * 0.12f, h * 0.2f).coerceIn(MIN_TEXT, 30f)
+        val ts = min(w * 0.125f, h * 0.19f).coerceIn(MIN_TEXT, 30f)
         val iconSize = ts * 1.0f
         val tp = paint(ink, ts, medium).apply { textAlign = Paint.Align.RIGHT }
         val text = title.uppercase(Locale.getDefault())
@@ -166,13 +166,23 @@ object Draw {
         return Header(pad, pad + lh * lines.size, tp.textSize)
     }
 
-    /** The second value of a field, bottom left: a number and a word, each with a shorter form for small fields. */
-    data class Second(val value: String, val word: String, val shortWord: String = word, val wordColor: Int? = null, val pill: Boolean = false)
+    /**
+     * The second value of a field: a small [word] label (GUST, AIR, ETA) over its [value].
+     * [wordColor] colours the value (and the label, for wind). [arrowDeg] adds a small arrow
+     * showing where the wind blows: the angle it comes from relative to your heading.
+     * [pill] puts it in a black tag, for fields filled with a zone colour.
+     * An empty [value] shows the word as the value ("low", "dry").
+     */
+    data class Second(
+        val value: String, val word: String, val shortWord: String = word, val wordColor: Int? = null,
+        val pill: Boolean = false, val arrowDeg: Double? = null,
+    )
 
     /**
      * A Karoo-style number field: header on top, the main value big and bottom right, and an
-     * optional second value smaller, bottom left. [fill] paints the whole field (power zones),
-     * with black ink on it.
+     * optional second value bottom left. In narrow fields, or where it would squeeze the main
+     * value, the second value moves up under the title instead. [fill] paints the whole field
+     * (power zones), with black ink on it.
      */
     fun number(
         c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, value: String, color: Int? = null,
@@ -183,44 +193,104 @@ object Draw {
         val hd = header(c, w, h, p, icon, title, ink, if (fill != null) Color.BLACK else p.icon)
         val pad = hd.pad
         val avail = w - 2 * pad
-        val room = h - hd.bottom - pad * 0.6f
-        var size = (room * 1.22f).coerceAtLeast(MIN_TEXT)
-        val vp = paint(color ?: ink, size, light).apply { textAlign = Paint.Align.RIGHT }
-        val sp = paint(if (fill != null) Color.BLACK else p.muted, 0f, light)
-        val wp = paint(second?.wordColor ?: sp.color, 0f, medium)
-        var word = second?.word ?: ""
-        fun sizes() {
+        val room = h - hd.bottom - pad * 0.3f
+        val vp = paint(color ?: ink, 10f, Fonts.value).apply { textAlign = Paint.Align.RIGHT }
+        // Size the number to the height left, then to the width.
+        fun fitWidth(size: Float, width: Float): Float {
             vp.textSize = size
-            sp.textSize = (size * 0.42f).coerceAtLeast(MIN_TEXT)
-            wp.textSize = (sp.textSize * 0.62f).coerceAtLeast(MIN_TEXT * 0.8f)
+            val vw = vp.measureText(value)
+            return if (vw > width && vw > 0) size * width / vw else size
         }
-        val gap = pad * 0.6f
-        fun secondW(): Float {
-            if (second == null) return 0f
-            val wordW = if (word.isEmpty()) 0f else wp.measureText(word) + (if (second.value.isEmpty()) 0f else sp.textSize * 0.15f)
-            val inner = sp.measureText(second.value) + wordW
-            return inner + (if (second.pill) sp.textSize * 0.8f else 0f) + gap
+        val tall = (room * 1.08f).coerceAtLeast(MIN_TEXT)
+        val baseline = h - pad * 0.55f
+        if (second == null) {
+            vp.textSize = fitWidth(tall, avail)
+            c.drawText(value, w - pad, baseline, vp)
+            return
         }
-        fun needed() = vp.measureText(value) + secondW()
-        sizes()
-        if (needed() > avail) word = second?.shortWord ?: ""
-        if (needed() > avail) { size *= avail / needed(); sizes() }
-        val baseline = h - pad * 0.75f
-        c.drawText(value, w - pad, baseline, vp)
-        if (second == null) return
-        var x = pad
+
+        val wordOnly = second.value.isEmpty()
+        val shown = if (wordOnly) second.word else second.value
+        val label = if (wordOnly) "" else second.word.uppercase(Locale.getDefault())
+        val labelInk = when {
+            second.pill && second.wordColor != null -> second.wordColor
+            second.arrowDeg != null && second.wordColor != null -> second.wordColor
+            fill != null -> Color.BLACK
+            else -> p.muted
+        }
+        val valueInk = second.wordColor ?: if (second.pill) Color.WHITE else ink
+        val lp = paint(labelInk, 10f, Fonts.label).apply { letterSpacing = 0.04f }
+        val sp = paint(valueInk, 10f, Fonts.value)
+        val arrowW = { ls: Float -> if (second.arrowDeg != null) ls * 1.2f else 0f }
+        val pillPad = { vs: Float -> if (second.pill) vs * 0.28f else 0f }
+
+        // Beside the number: label over value, bottom left.
+        val ls = (hd.titleSize * 0.62f).coerceAtLeast(11f)
+        val vs = (tall * 0.40f).coerceIn(16f, room * 0.42f)
+        lp.textSize = ls; sp.textSize = vs
+        val sideW = maxOf(lp.measureText(label) + arrowW(ls), sp.measureText(shown)) + 2 * pillPad(vs) + pad * 0.8f
+        val sideSize = fitWidth(tall, avail - sideW)
+        if (w >= NARROW && sideSize >= tall * 0.8f) {
+            vp.textSize = sideSize
+            c.drawText(value, w - pad, baseline, vp)
+            val boxW = sideW - pad * 0.8f
+            val boxH = ls * 1.25f + vs * 0.78f
+            val bottom = baseline
+            if (second.pill) {
+                val pp = pillPad(vs)
+                c.drawRoundRect(RectF(pad, bottom - boxH - pp * 1.1f, pad + boxW, bottom + pp * 0.5f), vs * 0.35f, vs * 0.35f, paint(Color.BLACK))
+            }
+            val x = pad + pillPad(vs)
+            val labelBase = bottom - vs * 0.78f - ls * 0.3f
+            drawLabel(c, x, labelBase, ls, label, lp, second.arrowDeg)
+            c.drawText(shown, x, bottom - (if (second.pill) pillPad(vs) * 0.2f else 0f), sp)
+            return
+        }
+
+        // Narrow: one line under the title ("27 GUST"), then the number below it at full width.
+        val ls2 = (hd.titleSize * 0.62f).coerceAtLeast(11f)
+        val vs2 = (hd.titleSize * 1.2f).coerceAtLeast(16f)
+        lp.textSize = ls2; sp.textSize = vs2
+        val gap = vs2 * 0.18f
+        val lineW = sp.measureText(shown) + (if (label.isEmpty()) 0f else gap + arrowW(ls2) + lp.measureText(label))
+        val pp = pillPad(vs2)
+        val lineTop = hd.bottom + pad * 0.3f
+        val lineBase = lineTop + pp * 0.6f + vs2 * 0.74f
         if (second.pill) {
-            val ph = sp.textSize * 1.25f
-            val pw = secondW() - gap
-            val top = baseline - sp.textSize * 0.72f - ph * 0.2f
-            c.drawRoundRect(RectF(x, top - ph * 0.12f, x + pw, top + ph * 0.92f), ph / 2, ph / 2, paint(Color.BLACK))
-            x += sp.textSize * 0.4f
+            c.drawRoundRect(RectF(pad, lineTop, pad + lineW + 2 * pp, lineBase + pp * 0.7f), vs2 * 0.35f, vs2 * 0.35f, paint(Color.BLACK))
         }
-        val sBase = if (second.pill) baseline - sp.textSize * 0.05f else baseline
-        if (second.pill) sp.color = second.wordColor ?: Color.WHITE
-        c.drawText(second.value, x, sBase, sp)
-        x += sp.measureText(second.value) + if (second.value.isEmpty()) 0f else sp.textSize * 0.15f
-        if (word.isNotEmpty()) c.drawText(word, x, sBase, wp)
+        var x = pad + pp
+        c.drawText(shown, x, lineBase, sp)
+        x += sp.measureText(shown) + gap
+        if (label.isNotEmpty()) drawLabel(c, x, lineBase, ls2, label, lp, second.arrowDeg)
+        val below = h - (lineBase + pp * 0.7f) - pad * 0.3f
+        vp.textSize = fitWidth((below * 1.12f).coerceAtLeast(MIN_TEXT), avail)
+        c.drawText(value, w - pad, baseline, vp)
+    }
+
+    /** A small label, with the wind arrow in front of it when [arrowDeg] is set. */
+    private fun drawLabel(c: Canvas, x: Float, base: Float, ls: Float, label: String, lp: Paint, arrowDeg: Double?) {
+        var lx = x
+        if (arrowDeg != null) {
+            windArrow(c, lx + ls * 0.5f, base - ls * 0.36f, ls * 0.55f, arrowDeg, lp.color)
+            lx += ls * 1.2f
+        }
+        c.drawText(label, lx, base, lp)
+    }
+
+    /**
+     * A small filled arrow showing where the wind blows, seen from above with you riding up the
+     * screen. [fromDeg] is where the wind comes from relative to your heading (0 = ahead).
+     */
+    fun windArrow(c: Canvas, cx: Float, cy: Float, r: Float, fromDeg: Double, color: Int) {
+        val path = Path().apply {
+            moveTo(0f, -r); lineTo(r * 0.78f, r); lineTo(0f, r * 0.55f); lineTo(-r * 0.78f, r); close()
+        }
+        c.save()
+        c.translate(cx, cy)
+        c.rotate((fromDeg + 180.0).toFloat())
+        c.drawPath(path, paint(color))
+        c.restore()
     }
 
     /** Rain in the next 2 hours: pill bars that get darker as the rain gets heavier, with clock times below. */
@@ -282,4 +352,6 @@ object Draw {
 
     /** Smallest text drawn, in pixels, so small fields stay readable. */
     private const val MIN_TEXT = 14f
+    /** Below this width (in pixels) a field counts as narrow: three across the Karoo's screen. */
+    private const val NARROW = 200
 }

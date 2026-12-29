@@ -16,7 +16,7 @@ class SunsetField(ext: String, repo: WeatherRepository) : BitmapField(ext, "suns
         val wx = state.weather
         val sunset = wx?.sunset ?: return Draw.message(canvas, w, h, palette, "Waiting…", Icon.SUN, "Sunset")
         val left = sunset - state.nowSec
-        val second = if (left <= 0) Second("", "after sunset", "dark") else Second(Pairs.hm(left), "left")
+        val second = if (left <= 0) Second("", "dark", "dark", palette.orange) else Second(Pairs.hm(left), "left")
         val color = if (left in 1L until 3600L) palette.orange else null
         Draw.number(canvas, w, h, palette, Icon.SUN, "Sunset", Draw.clock(sunset, wx.utcOffsetSeconds), color, second)
     }
@@ -36,7 +36,7 @@ class UvField(ext: String, repo: WeatherRepository) : BitmapField(ext, "uv", rep
             v <= 7 -> "high" to palette.red
             else -> "very high" to palette.red
         }
-        Draw.number(canvas, w, h, palette, Icon.SUN, "UV", v.toString(), color, Second("", word, word.substringAfter(' ')))
+        Draw.number(canvas, w, h, palette, Icon.SUN, "UV", v.toString(), color, Second("", word, word.substringAfter(' '), color))
     }
 
     override fun value(state: FieldState) = state.weather?.uvIndex?.takeUnless { it.isNaN() }
@@ -53,7 +53,7 @@ class AirQualityField(ext: String, repo: WeatherRepository) : BitmapField(ext, "
             aqi <= 80 -> "poor" to palette.orange
             else -> "very poor" to palette.red
         }
-        Draw.number(canvas, w, h, palette, Icon.AIR, "Air quality", aqi.toString(), color, Second("", word, word.substringAfter(' ')))
+        Draw.number(canvas, w, h, palette, Icon.AIR, "Air quality", aqi.toString(), color, Second("", word, word.substringAfter(' '), color))
     }
 
     override fun value(state: FieldState) = state.weather?.aqi?.toDouble()
@@ -87,11 +87,11 @@ class NextRainField(ext: String, repo: WeatherRepository) : BitmapField(ext, "ne
         val mins = wx.minutesUntilRain(state.nowSec)
         val color = Draw.soonColor(palette, mins)
         when (mins) {
-            null -> Draw.number(canvas, w, h, palette, Icon.RAIN, "Next rain", "Dry", color, Second("2 h", ""))
+            null -> Draw.number(canvas, w, h, palette, Icon.RAIN, "Next rain", "Dry", color, Second("2 h", "dry for"))
             0 -> Draw.number(canvas, w, h, palette, Icon.RAIN, "Next rain", "Now", color)
             else -> Draw.number(
                 canvas, w, h, palette, Icon.RAIN, "Next rain", mins.toString(), color,
-                Second(Draw.clock(state.nowSec + mins * 60L, wx.utcOffsetSeconds), ""),
+                Second(Draw.clock(state.nowSec + mins * 60L, wx.utcOffsetSeconds), "at"),
             )
         }
     }
