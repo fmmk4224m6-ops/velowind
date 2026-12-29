@@ -1,6 +1,7 @@
 package com.velowind.render
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -21,8 +22,8 @@ import kotlin.math.sin
 data class FieldState(val weather: Weather?, val rel: RelativeWind?, val nowSec: Long)
 
 object Draw {
-    private val light: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val light: Typeface get() = Fonts.value
+    private val medium: Typeface get() = Fonts.title
 
     private fun paint(color: Int, size: Float = 0f, face: Typeface = medium) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
@@ -51,17 +52,14 @@ object Draw {
 
     fun background(c: Canvas, p: Palette) = c.drawColor(p.bg)
 
-    fun message(c: Canvas, w: Int, h: Int, p: Palette, text: String) {
+    /** A short note in place of the value (waiting for weather, no route…), under the field's header when it has one. */
+    fun message(c: Canvas, w: Int, h: Int, p: Palette, text: String, icon: Icon? = null, title: String? = null) {
         background(c, p)
-        val tp = paint(p.muted, min(w, h) * 0.12f).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(text, w / 2f, h / 2f + tp.textSize / 3, tp)
+        val top = if (title != null) header(c, w, h, p, icon, title).bottom else 0f
+        val tp = fit(paint(p.muted, min(w, h) * 0.12f, light).apply { textAlign = Paint.Align.CENTER }, text, w * 0.9f)
+        c.drawText(text, w / 2f, (top + h) / 2f + tp.textSize / 3, tp)
     }
 
-    /** Small label in capitals, top left. */
-    private fun label(c: Canvas, text: String, x: Float, y: Float, size: Float, p: Palette) {
-        val lp = paint(p.muted, size).apply { letterSpacing = 0.08f }
-        c.drawText(text.uppercase(Locale.getDefault()), x, y, lp)
-    }
 
     /** Minimal tick-ring gauge: speed in the middle, an arc and dot from your heading (top) to where the wind comes from. */
     fun gauge(c: Canvas, cx: Float, cy: Float, radius: Float, p: Palette, speed: Double, rel: RelativeWind?) {
@@ -107,7 +105,7 @@ object Draw {
 
     /** The big wind field: gauge, plus words when there is room beside it. */
     fun windGauge(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, "Waiting for weather…")
+        val wx = s.weather ?: return message(c, w, h, p, "Waiting…", Icon.WIND, "Wind")
         background(c, p)
         val pad = min(w, h) * 0.06f
         val wide = w > h * 1.5f
@@ -115,6 +113,7 @@ object Draw {
         val cx = if (wide) pad + r else w / 2f
         val cy = h / 2f
         gauge(c, cx, cy, r, p, wx.windSpeedKmh, s.rel)
+        header(c, w, h, p, Icon.WIND, "Wind")
         if (!wide) return
         val x = cx + r + pad * 1.4f
         val room = w - x - pad
@@ -131,133 +130,122 @@ object Draw {
     }
 
     /** Shrinks [paint]'s text size until [text] fits in [maxW] pixels (never below 10 px). */
-    /** The second value of a double field: a number and a word, each with its own shorter form for small fields. */
-    data class Second(val value: String, val word: String, val shortWord: String = word, val wordColor: Int? = null)
-
-    /**
-     * Double field: title top left, the main value big in its colour, and a smaller second value
-     * beside it on the same line, right-aligned. When room runs out the main unit goes first,
-     * then the shorter title and word, then everything shrinks together.
-     */
-    fun double(
-        c: Canvas, w: Int, h: Int, p: Palette,
-        title: String, shortTitle: String,
-        value: String, unit: String, color: Int,
-        second: Second,
-    ) {
-        background(c, p)
-        val pad = min(w, h) * 0.08f
-        val labelSize = (h * 0.13f).coerceIn(MIN_TEXT, 26f)
-        val lp = paint(p.muted, labelSize).apply { letterSpacing = 0.08f }
-        val fullTitle = title.uppercase(Locale.getDefault())
-        val avail = w - 2 * pad
-        val shown = if (lp.measureText(fullTitle) <= avail) title else shortTitle
-        label(c, shown, pad, pad + labelSize, fit(lp, shown.uppercase(Locale.getDefault()), avail).textSize, p)
-
-        val room = h - 2 * pad - labelSize * 1.3f
-        var size = room * 1.3f
-        val vp = paint(color, size, light)
-        val up = paint(p.muted, 0f)
-        val sp = paint(p.muted, 0f, light)
-        val wp = paint(second.wordColor ?: p.muted, 0f)
-        var u = unit
-        var word = second.word
-        fun sizes() {
-            vp.textSize = size
-            up.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT)
-            sp.textSize = (size * 0.46f).coerceAtLeast(MIN_TEXT)
-            wp.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT * 0.85f)
-        }
-        val gap = pad * 0.35f
-        fun needed(): Float {
-            val unitW = if (u.isEmpty()) 0f else gap + up.measureText(u)
-            val wordW = if (word.isEmpty()) 0f else gap * 0.6f + wp.measureText(word)
-            return vp.measureText(value) + unitW + gap * 2 + sp.measureText(second.value) + wordW
-        }
-        sizes()
-        if (needed() > avail) u = ""
-        if (needed() > avail) word = second.shortWord
-        if (needed() > avail) {
-            size *= avail / needed()
-            sizes()
-        }
-        val baseline = h - pad
-        c.drawText(value, pad, baseline, vp)
-        if (u.isNotEmpty()) c.drawText(u, pad + vp.measureText(value) + gap, baseline, up)
-        var x = w - pad
-        if (word.isNotEmpty()) {
-            wp.textAlign = Paint.Align.RIGHT
-            c.drawText(word, x, baseline, wp)
-            x -= wp.measureText(word) + gap * 0.6f
-        }
-        sp.textAlign = Paint.Align.RIGHT
-        c.drawText(second.value, x, baseline, sp)
-    }
-
     private fun fit(paint: Paint, text: String, maxW: Float): Paint {
         val wNow = paint.measureText(text)
         if (wNow > maxW && wNow > 0) paint.textSize = (paint.textSize * maxW / wNow).coerceAtLeast(10f)
         return paint
     }
 
-    /** A single number with a label, coloured by headwind/tailwind. The number fills whatever room the field has. */
-    fun number(c: Canvas, w: Int, h: Int, p: Palette, title: String, value: String, unit: String, color: Int, sub: String? = null) {
-        background(c, p)
-        val pad = min(w, h) * 0.08f
-        val labelSize = (h * 0.13f).coerceIn(MIN_TEXT, 26f)
-        label(c, title, pad, pad + labelSize, labelSize, p)
-        if (sub != null) {
-            // Small extra line, top right, shrunk to the space the title leaves.
-            val titleW = paint(p.muted, labelSize).apply { letterSpacing = 0.08f }.measureText(title.uppercase(Locale.getDefault()))
-            val sp = fit(paint(p.muted, labelSize).apply { textAlign = Paint.Align.RIGHT }, sub, w - 3 * pad - titleW)
-            c.drawText(sub, w - pad, pad + labelSize, sp)
+    /** Room left under a field's header. */
+    data class Header(val pad: Float, val bottom: Float, val titleSize: Float)
+
+    /**
+     * The Karoo's field header: the icon top left and the title top right, in capitals, in the
+     * Karoo's font. A long title wraps onto two lines and only then gets smaller.
+     */
+    fun header(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, ink: Int = p.text, iconColor: Int = p.icon): Header {
+        val pad = min(w, h) * 0.06f
+        val ts = min(w * 0.12f, h * 0.2f).coerceIn(MIN_TEXT, 30f)
+        val iconSize = ts * 1.0f
+        val tp = paint(ink, ts, medium).apply { textAlign = Paint.Align.RIGHT }
+        val text = title.uppercase(Locale.getDefault())
+        val room = w - 2 * pad - (if (icon != null) iconSize + pad * 0.6f else 0f)
+        var lines = listOf(text)
+        if (tp.measureText(text) > room && text.contains(' ')) {
+            // Split where the two lines come out most even.
+            val words = text.split(' ')
+            lines = (1 until words.size).map { k -> listOf(words.take(k).joinToString(" "), words.drop(k).joinToString(" ")) }
+                .minBy { l -> l.maxOf { tp.measureText(it) } }
         }
-        val room = h - 2 * pad - labelSize * 1.3f
-        var size = room * 1.3f
-        val vp = paint(color, size, light)
-        val up = paint(p.muted, (size * 0.28f).coerceAtLeast(MIN_TEXT))
-        val gap = pad * 0.4f
-        val needed = vp.measureText(value) + gap + up.measureText(unit)
-        if (needed > w - 2 * pad) {
-            size *= (w - 2 * pad) / needed
+        val widest = lines.maxOf { tp.measureText(it) }
+        if (widest > room) tp.textSize = (ts * room / widest).coerceAtLeast(10f)
+        val lh = tp.textSize * 1.02f
+        var y = pad + tp.textSize * 0.82f
+        for (l in lines) { c.drawText(l, w - pad, y, tp); y += lh }
+        if (icon != null) Icons.draw(c, icon, pad, pad, iconSize, iconColor)
+        return Header(pad, pad + lh * lines.size, tp.textSize)
+    }
+
+    /** The second value of a field, bottom left: a number and a word, each with a shorter form for small fields. */
+    data class Second(val value: String, val word: String, val shortWord: String = word, val wordColor: Int? = null, val pill: Boolean = false)
+
+    /**
+     * A Karoo-style number field: header on top, the main value big and bottom right, and an
+     * optional second value smaller, bottom left. [fill] paints the whole field (power zones),
+     * with black ink on it.
+     */
+    fun number(
+        c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, value: String, color: Int? = null,
+        second: Second? = null, fill: Int? = null,
+    ) {
+        if (fill != null) c.drawColor(fill) else background(c, p)
+        val ink = if (fill != null) Color.BLACK else p.text
+        val hd = header(c, w, h, p, icon, title, ink, if (fill != null) Color.BLACK else p.icon)
+        val pad = hd.pad
+        val avail = w - 2 * pad
+        val room = h - hd.bottom - pad * 0.6f
+        var size = (room * 1.22f).coerceAtLeast(MIN_TEXT)
+        val vp = paint(color ?: ink, size, light).apply { textAlign = Paint.Align.RIGHT }
+        val sp = paint(if (fill != null) Color.BLACK else p.muted, 0f, light)
+        val wp = paint(second?.wordColor ?: sp.color, 0f, medium)
+        var word = second?.word ?: ""
+        fun sizes() {
             vp.textSize = size
-            up.textSize = (size * 0.28f).coerceAtLeast(MIN_TEXT)
+            sp.textSize = (size * 0.42f).coerceAtLeast(MIN_TEXT)
+            wp.textSize = (sp.textSize * 0.62f).coerceAtLeast(MIN_TEXT * 0.8f)
         }
-        val baseline = h - pad
-        c.drawText(value, pad, baseline, vp)
-        c.drawText(unit, pad + vp.measureText(value) + gap, baseline, up)
+        val gap = pad * 0.6f
+        fun secondW(): Float {
+            if (second == null) return 0f
+            val wordW = if (word.isEmpty()) 0f else wp.measureText(word) + (if (second.value.isEmpty()) 0f else sp.textSize * 0.15f)
+            val inner = sp.measureText(second.value) + wordW
+            return inner + (if (second.pill) sp.textSize * 0.8f else 0f) + gap
+        }
+        fun needed() = vp.measureText(value) + secondW()
+        sizes()
+        if (needed() > avail) word = second?.shortWord ?: ""
+        if (needed() > avail) { size *= avail / needed(); sizes() }
+        val baseline = h - pad * 0.75f
+        c.drawText(value, w - pad, baseline, vp)
+        if (second == null) return
+        var x = pad
+        if (second.pill) {
+            val ph = sp.textSize * 1.25f
+            val pw = secondW() - gap
+            val top = baseline - sp.textSize * 0.72f - ph * 0.2f
+            c.drawRoundRect(RectF(x, top - ph * 0.12f, x + pw, top + ph * 0.92f), ph / 2, ph / 2, paint(Color.BLACK))
+            x += sp.textSize * 0.4f
+        }
+        val sBase = if (second.pill) baseline - sp.textSize * 0.05f else baseline
+        if (second.pill) sp.color = second.wordColor ?: Color.WHITE
+        c.drawText(second.value, x, sBase, sp)
+        x += sp.measureText(second.value) + if (second.value.isEmpty()) 0f else sp.textSize * 0.15f
+        if (word.isNotEmpty()) c.drawText(word, x, sBase, wp)
     }
 
     /** Rain in the next 2 hours: pill bars that get darker as the rain gets heavier, with clock times below. */
     fun rain(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, "Waiting…")
+        val wx = s.weather ?: return message(c, w, h, p, "Waiting…", Icon.RAIN, "Rain 2 h")
         background(c, p)
-        // Narrow fields (half the screen width or less) drop the title and show fewer times.
+        // Narrow fields (half the screen width or less) show fewer times.
         val compact = w < 320
-        val pad = min(w, h) * 0.07f
-        val textSize = (h * 0.09f).coerceIn(MIN_TEXT, 26f)
+        val hd = header(c, w, h, p, Icon.RAIN, "Rain 2 h")
+        val pad = hd.pad
+        val textSize = (hd.titleSize * 0.95f).coerceAtLeast(MIN_TEXT)
         val mins = wx.minutesUntilRain(s.nowSec)
         val (lead, value) = when {
             mins == null -> "Dry for " to "2 h"
             mins == 0 -> "" to "Raining now"
             else -> (if (compact) "Rain in " else "Starts in ") to "$mins min"
         }
-        val top = pad + textSize
-        val vp = paint(soonColor(p, mins), textSize)
-        val hp = paint(p.text, textSize)
-        if (compact) {
-            c.drawText(lead, pad, top, hp)
-            c.drawText(value, pad + hp.measureText(lead), top, vp)
-        } else {
-            label(c, "Rain · next 2 h", pad, top, textSize * 0.85f, p)
-            vp.textAlign = Paint.Align.RIGHT
-            hp.textAlign = Paint.Align.RIGHT
-            c.drawText(value, w - pad, top, vp)
-            c.drawText(lead, w - pad - vp.measureText(value), top, hp)
-        }
+        val top = hd.bottom + textSize * 0.95f
+        val vp = paint(soonColor(p, mins), textSize, medium)
+        val hp = paint(p.text, textSize, light)
+        c.drawText(lead, pad, top, hp)
+        c.drawText(value, pad + hp.measureText(lead), top, vp)
 
         val timeSize = (h * 0.075f).coerceIn(MIN_TEXT * 0.9f, 22f)
-        val chartTop = top + textSize * 0.9f
+        val chartTop = top + textSize * 0.6f
         val chartBottom = h - pad - timeSize * 1.5f
         val chartH = chartBottom - chartTop
         val slots = wx.rain

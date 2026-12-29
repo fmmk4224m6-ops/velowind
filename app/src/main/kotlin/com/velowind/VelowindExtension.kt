@@ -7,6 +7,8 @@ import com.velowind.fields.EtaSunsetField
 import com.velowind.fields.FeelsAirField
 import com.velowind.fields.HeadwindGustField
 import com.velowind.fields.PowerWindField
+import com.velowind.fields.PowerZoneField
+import com.velowind.render.Fonts
 import com.velowind.fields.RainAmountField
 import com.velowind.fields.SpeedWindField
 import com.velowind.ride.RideValues
@@ -57,11 +59,13 @@ class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME)
             PowerWindField(EXTENSION_ID, repo, ride),
             DestinationRainField(EXTENSION_ID, repo, ride),
             EtaSunsetField(EXTENSION_ID, repo, ride),
+            PowerZoneField(EXTENSION_ID, repo, ride),
         )
     }
 
     override fun onCreate() {
         super.onCreate()
+        Fonts.init(this)
         karoo.connect()
         repo.start()
         route.start()

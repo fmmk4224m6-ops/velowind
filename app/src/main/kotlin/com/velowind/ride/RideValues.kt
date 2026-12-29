@@ -4,17 +4,23 @@ import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.OnStreamState
 import io.hammerhead.karooext.models.StreamState
+import io.hammerhead.karooext.models.UserProfile
 
 /** The Karoo's own ride values that the double fields pair with weather. Null until the Karoo sends them. */
 class RideValues(private val karoo: KarooSystemService) {
     @Volatile var speedMs: Double? = null; private set
     @Volatile var powerW: Double? = null; private set
+    @Volatile var power3sW: Double? = null; private set
+    /** Power zones from the Karoo rider profile, as (min, max) watts, Z1 first. */
+    @Volatile var powerZones: List<Pair<Int, Int>> = emptyList(); private set
     @Volatile var distanceToDestinationM: Double? = null; private set
     @Volatile var timeToDestinationMs: Double? = null; private set
 
     fun start() {
         follow(DataType.Type.SPEED, DataType.Field.SPEED) { speedMs = it }
         follow(DataType.Type.POWER, DataType.Field.POWER) { powerW = it }
+        follow(DataType.Type.SMOOTHED_3S_AVERAGE_POWER, DataType.Field.SMOOTHED_3S_AVERAGE_POWER) { power3sW = it }
+        karoo.addConsumer<UserProfile> { profile -> powerZones = profile.powerZones.map { it.min to it.max } }
         follow(DataType.Type.DISTANCE_TO_DESTINATION, DataType.Field.DISTANCE_TO_DESTINATION) { distanceToDestinationM = it }
         follow(DataType.Type.TIME_TO_DESTINATION, DataType.Field.TIME_TO_DESTINATION) { timeToDestinationMs = it }
     }

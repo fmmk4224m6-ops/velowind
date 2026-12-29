@@ -3,6 +3,7 @@ package com.velowind.fields
 import android.graphics.Canvas
 import com.velowind.render.Draw
 import com.velowind.render.FieldState
+import com.velowind.render.Icon
 import com.velowind.render.Palette
 import com.velowind.weather.WeatherRepository
 import com.velowind.weather.WindKind
@@ -20,9 +21,9 @@ class WindGaugeField(ext: String, repo: WeatherRepository) : BitmapField(ext, "w
 /** Single number: how much of the wind is against you (headwind) or behind you (tailwind). */
 class HeadwindField(ext: String, repo: WeatherRepository) : BitmapField(ext, "headwind", repo) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val rel = state.rel ?: return Draw.message(canvas, w, h, palette, if (state.weather == null) "Waiting…" else "No heading")
+        val rel = state.rel ?: return Draw.message(canvas, w, h, palette, if (state.weather == null) "Waiting…" else "No heading", Icon.WIND, "Headwind")
         val title = if (rel.kind == WindKind.HEAD) "Headwind" else "Tailwind"
-        Draw.number(canvas, w, h, palette, title, abs(rel.headwindComponent).roundToInt().toString(), "km/h", Draw.kindColor(palette, rel.kind))
+        Draw.number(canvas, w, h, palette, Icon.WIND, title, abs(rel.headwindComponent).roundToInt().toString(), Draw.kindColor(palette, rel.kind))
     }
 
     override fun value(state: FieldState) = state.rel?.headwindComponent
@@ -31,8 +32,9 @@ class HeadwindField(ext: String, repo: WeatherRepository) : BitmapField(ext, "he
 /** Single number: wind speed, coloured orange for headwind and green for tailwind. */
 class WindSpeedField(ext: String, repo: WeatherRepository) : BitmapField(ext, "wind-speed", repo) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather ?: return Draw.message(canvas, w, h, palette, "Waiting…")
-        Draw.number(canvas, w, h, palette, "Wind speed", wx.windSpeedKmh.roundToInt().toString(), "km/h", Draw.kindColor(palette, state.rel?.kind))
+        val wx = state.weather ?: return Draw.message(canvas, w, h, palette, "Waiting…", Icon.WIND, "Wind speed")
+        val color = state.rel?.let { Draw.kindColor(palette, it.kind) }
+        Draw.number(canvas, w, h, palette, Icon.WIND, "Wind speed", wx.windSpeedKmh.roundToInt().toString(), color)
     }
 
     override fun value(state: FieldState) = state.weather?.windSpeedKmh

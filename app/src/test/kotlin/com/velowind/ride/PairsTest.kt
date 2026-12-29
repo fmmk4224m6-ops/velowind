@@ -38,3 +38,16 @@ class PairsTest {
         assertEquals(1.5, Pairs.rainAheadMm(w, now), 1e-9)
     }
 }
+
+class ZoneTest {
+    private val zones = Pairs.sampleZones
+
+    @Test fun zones() {
+        assertEquals(0, Pairs.zoneIndex(100.0, zones))
+        assertEquals(3, Pairs.zoneIndex(252.0, zones))
+        assertEquals(3, Pairs.zoneIndex(262.0, zones))
+        assertEquals(4, Pairs.zoneIndex(263.0, zones))
+        assertEquals(6, Pairs.zoneIndex(5000.0, zones))
+        assertEquals(null, Pairs.zoneIndex(200.0, emptyList()))
+    }
+}

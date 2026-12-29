@@ -37,5 +37,16 @@ object Pairs {
     /** mm with one decimal under 10, whole above. */
     fun mm(v: Double): String = if (v < 9.95) "%.1f".format(Locale.getDefault(), v) else Math.round(v).toString()
 
+    /** Which zone [watts] falls in (0 = Z1), or null without zones. Above the top zone counts as the top zone. */
+    fun zoneIndex(watts: Double, zones: List<Pair<Int, Int>>): Int? {
+        if (zones.isEmpty()) return null
+        val w = watts.toInt()
+        val i = zones.indexOfFirst { (_, max) -> w <= max }
+        return if (i < 0) zones.lastIndex else i
+    }
+
+    /** Zones for the page-editor preview: the usual seven, for an FTP of 250 W. */
+    val sampleZones = listOf(0 to 137, 138 to 187, 188 to 225, 226 to 262, 263 to 300, 301 to 375, 376 to 2000)
+
     fun km(m: Double): String = "%.1f".format(Locale.getDefault(), m / 1000)
 }

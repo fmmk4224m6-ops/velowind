@@ -39,4 +39,6 @@
     <string name="dbl_dest_rain_description">Distance to the finish, with the minutes until rain. Needs a route.</string>
     <string name="dbl_eta_sunset">Double · ETA + sunset</string>
     <string name="dbl_eta_sunset_description">Your arrival time, with the sunset time. Needs a route.</string>
+    <string name="power_zone_wind">Power zone + wind</string>
+    <string name="power_zone_wind_description">3-second power on your power zone colour (zones from your Karoo profile), with the headwind or tailwind beside it.</string>
 </resources>

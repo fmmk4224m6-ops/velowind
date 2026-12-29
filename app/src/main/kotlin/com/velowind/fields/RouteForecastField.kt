@@ -3,6 +3,7 @@ package com.velowind.fields
 import android.graphics.Canvas
 import com.velowind.render.Draw
 import com.velowind.render.FieldState
+import com.velowind.render.Icon
 import com.velowind.render.Palette
 import com.velowind.render.RouteDraw
 import com.velowind.route.RouteForecast
@@ -16,10 +17,10 @@ class RouteForecastField(ext: String, repo: WeatherRepository, private val route
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         if (previewing) return RouteDraw.draw(canvas, w, h, palette, RouteForecast.sample())
         when (route.status()) {
-            RouteRepository.Status.NO_ROUTE -> Draw.message(canvas, w, h, palette, "Start a route")
-            RouteRepository.Status.LOADING -> Draw.message(canvas, w, h, palette, "Loading route forecast…")
+            RouteRepository.Status.NO_ROUTE -> Draw.message(canvas, w, h, palette, "Start a route", Icon.ROUTE_CHART, "Route forecast")
+            RouteRepository.Status.LOADING -> Draw.message(canvas, w, h, palette, "Loading…", Icon.ROUTE_CHART, "Route forecast")
             RouteRepository.Status.READY -> route.chart(state.nowSec)?.let { RouteDraw.draw(canvas, w, h, palette, it) }
-                ?: Draw.message(canvas, w, h, palette, "Loading route forecast…")
+                ?: Draw.message(canvas, w, h, palette, "Loading…", Icon.ROUTE_CHART, "Route forecast")
         }
     }
 }

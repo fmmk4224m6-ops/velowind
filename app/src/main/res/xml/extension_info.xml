@@ -118,4 +118,10 @@
         graphical="true"
         icon="@drawable/ic_velowind"
         typeId="dbl-eta-sunset" />
+    <DataType
+        description="@string/power_zone_wind_description"
+        displayName="@string/power_zone_wind"
+        graphical="true"
+        icon="@drawable/ic_velowind"
+        typeId="power-zone-wind" />
 </ExtensionInfo>

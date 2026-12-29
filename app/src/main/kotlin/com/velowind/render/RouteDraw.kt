@@ -21,7 +21,7 @@ import kotlin.math.min
  * the part already ridden is dimmed. Start, middle and end distance under each chart.
  */
 object RouteDraw {
-    private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val medium: Typeface get() = Fonts.title
     private const val MIN_TEXT = 14f
 
     private fun paint(color: Int, size: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -52,17 +52,19 @@ object RouteDraw {
         c: Canvas, w: Int, pad: Float, top: Float, height: Float, kmRow: Float, headRow: Float, text: Float,
         p: Palette, title: String, chart: RouteChart, wind: Boolean,
     ) {
-        val lp = paint(p.muted, text).apply { letterSpacing = 0.08f }
-        c.drawText(title.uppercase(Locale.getDefault()), pad, top + text, lp)
-        // Legend, top right.
+        // Title top right in the Karoo's style, with its icon; legend top left.
+        val tp = paint(p.text, text * 1.25f).apply { textAlign = Paint.Align.RIGHT }
+        val name = "Route $title".uppercase(Locale.getDefault())
+        c.drawText(name, w - pad, top + text * 1.05f, tp)
+        Icons.draw(c, if (wind) Icon.WIND else Icon.RAIN, w - pad - tp.measureText(name) - text * 1.6f, top - text * 0.05f, text * 1.3f, p.icon)
         val legend = if (wind) listOf(p.green to "Tail", p.orange to "Head") else listOf(p.rainLight to "light", p.rainHeavy to "heavy")
-        var lx = w - pad
-        val lt = paint(p.muted, text * 0.9f).apply { textAlign = Paint.Align.RIGHT }
-        for ((col, word) in legend.reversed()) {
+        var lx = pad
+        val lt = paint(p.muted, text * 0.9f)
+        for ((col, word) in legend) {
+            c.drawCircle(lx + text * 0.3f, top + text * 0.65f, text * 0.3f, paint(col))
+            lx += text * 0.85f
             c.drawText(word, lx, top + text, lt)
-            lx -= lt.measureText(word) + text * 0.5f
-            c.drawCircle(lx, top + text * 0.65f, text * 0.3f, paint(col))
-            lx -= text * 1.1f
+            lx += lt.measureText(word) + text * 0.8f
         }
 
         val left = pad

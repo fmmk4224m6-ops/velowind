@@ -26,6 +26,14 @@ Two values in one field: the main value big and in its colour, a smaller second 
 | Double · To destination + rain | Distance to the finish (needs a route) | Minutes until rain |
 | Double · ETA + sunset | Arrival time (needs a route) | Sunset time |
 
+### Power zone + wind
+
+3-second power on a background in your power zone colour (Z1 grey, Z2 blue, Z3 green, Z4 yellow, Z5 orange, Z6 red, Z7 purple), with the headwind or tailwind in a dark pill beside it. The zones come from your Karoo rider profile.
+
+### Karoo look
+
+Every field uses the Karoo's layout: icon top left, title top right, main number bottom right, second value bottom left, in the Karoo's font (IBM Plex Sans Condensed). Long titles wrap onto two lines, like the Karoo's own.
+
 The idea of pairing two values in one field comes from [Karoo Doppio](https://github.com/alex-sysmetica/karoo-doppio); Velowind's double fields are its own design and code.
 
 Colours follow the Karoo's day/night mode.
@@ -60,4 +68,4 @@ The signing key `app/velowind-dev.keystore` is a development key kept in the rep
 
 ## Credits
 
-Built on Hammerhead's [karoo-ext](https://github.com/hammerheadnav/karoo-ext) (Apache 2.0). The Gradle wrapper comes from Hammerhead's extension template.
+Built on Hammerhead's [karoo-ext](https://github.com/hammerheadnav/karoo-ext) (Apache 2.0). Fonts: IBM Plex Sans Condensed, © 2017 IBM Corp., SIL Open Font License 1.1 (`app/src/main/assets/licences/IBM-Plex-OFL.txt`). The Gradle wrapper comes from Hammerhead's extension template.

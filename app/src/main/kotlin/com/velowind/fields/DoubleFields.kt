@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import com.velowind.render.Draw
 import com.velowind.render.Draw.Second
 import com.velowind.render.FieldState
+import com.velowind.render.Icon
 import com.velowind.render.Palette
 import com.velowind.ride.Pairs
 import com.velowind.ride.RideValues
@@ -38,18 +39,19 @@ abstract class DoubleField(ext: String, typeId: String, repo: WeatherRepository,
         return Second(abs(rel.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(p, rel.kind))
     }
 
-    protected fun waiting(c: Canvas, w: Int, h: Int, p: Palette, text: String = "Waiting…") = Draw.message(c, w, h, p, text)
+    protected fun waiting(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon, title: String, text: String = "Waiting…") =
+        Draw.message(c, w, h, p, text, icon, title)
 }
 
 /** Headwind or tailwind now, with the gusts beside it. */
 class HeadwindGustField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-headwind-gust", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather ?: return waiting(canvas, w, h, palette)
-        val rel = state.rel ?: return waiting(canvas, w, h, palette, "No heading")
+        val wx = state.weather ?: return waiting(canvas, w, h, palette, Icon.WIND, "Headwind")
+        val rel = state.rel ?: return waiting(canvas, w, h, palette, Icon.WIND, "Headwind", "No heading")
         val title = if (rel.kind == WindKind.HEAD) "Headwind" else "Tailwind"
-        Draw.double(
-            canvas, w, h, palette, title, title,
-            abs(rel.headwindComponent).roundToInt().toString(), "km/h", Draw.kindColor(palette, rel.kind),
+        Draw.number(
+            canvas, w, h, palette, Icon.WIND, title,
+            abs(rel.headwindComponent).roundToInt().toString(), Draw.kindColor(palette, rel.kind),
             Second(wx.gustKmh.roundToInt().toString(), "gust"),
         )
     }
@@ -60,13 +62,12 @@ class HeadwindGustField(ext: String, repo: WeatherRepository, ride: RideValues) 
 /** Minutes until rain, with the rain expected in the next 2 hours beside it. */
 class RainAmountField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-rain", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather ?: return waiting(canvas, w, h, palette)
+        val wx = state.weather ?: return waiting(canvas, w, h, palette, Icon.RAIN, "Next rain")
         val mins = wx.minutesUntilRain(state.nowSec)
         val main = when (mins) { null -> "Dry"; 0 -> "Now"; else -> mins.toString() }
-        val unit = if (mins != null && mins > 0) "min" else ""
-        Draw.double(
-            canvas, w, h, palette, "Next rain", "Rain",
-            main, unit, Draw.soonColor(palette, mins),
+        Draw.number(
+            canvas, w, h, palette, Icon.RAIN, "Next rain",
+            main, Draw.soonColor(palette, mins),
             if (mins == null) Second("2", "h") else Second(Pairs.mm(Pairs.rainAheadMm(wx, state.nowSec)), "mm"),
         )
     }
@@ -78,9 +79,9 @@ class RainAmountField(ext: String, repo: WeatherRepository, ride: RideValues) : 
 class FeelsAirField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-feels-air", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         val wx = state.weather
-        val feels = wx?.feelsLikeC?.takeUnless { it.isNaN() } ?: return waiting(canvas, w, h, palette)
+        val feels = wx?.feelsLikeC?.takeUnless { it.isNaN() } ?: return waiting(canvas, w, h, palette, Icon.TEMP, "Feels like")
         val air = wx.temperatureC.takeUnless { it.isNaN() }?.let { "${it.roundToInt()}°" } ?: "–"
-        Draw.double(canvas, w, h, palette, "Feels like", "Feels", "${feels.roundToInt()}°", "", palette.text, Second(air, "air"))
+        Draw.number(canvas, w, h, palette, Icon.TEMP, "Feels like", "${feels.roundToInt()}°", null, Second(air, "air"))
     }
 
     override fun value(state: FieldState) = state.weather?.feelsLikeC?.takeUnless { it.isNaN() }
@@ -96,12 +97,12 @@ private fun daylightColor(p: Palette, d: Pairs.Daylight) = when (d) {
 class DaylightEtaField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-daylight-eta", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         val wx = state.weather
-        val sunset = wx?.sunset ?: return waiting(canvas, w, h, palette)
+        val sunset = wx?.sunset ?: return waiting(canvas, w, h, palette, Icon.SUN, "Daylight left")
         val eta = eta(state.nowSec)
         val color = daylightColor(palette, Pairs.daylight(sunset, eta, state.nowSec))
         val second = if (eta != null) Second(Draw.clock(eta, offset(state)), "ETA")
         else Second(Draw.clock(sunset, offset(state)), "sunset", "sun")
-        Draw.double(canvas, w, h, palette, "Daylight left", "Daylight", Pairs.hm(sunset - state.nowSec), "", color, second)
+        Draw.number(canvas, w, h, palette, Icon.SUN, "Daylight left", Pairs.hm(sunset - state.nowSec), color, second)
     }
 
     override fun value(state: FieldState) = state.weather?.sunset?.let { ((it - state.nowSec) / 60).coerceAtLeast(0).toDouble() }
@@ -111,7 +112,7 @@ class DaylightEtaField(ext: String, repo: WeatherRepository, ride: RideValues) :
 class SpeedWindField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-speed-wind", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         val v = speedMs?.let { "%.1f".format(Locale.getDefault(), it * 3.6) } ?: "–"
-        Draw.double(canvas, w, h, palette, "Speed", "Speed", v, "km/h", palette.text, windSecond(palette, state.rel))
+        Draw.number(canvas, w, h, palette, Icon.SPEED, "Speed", v, null, windSecond(palette, state.rel))
     }
 
     override fun value(state: FieldState) = speedMs?.let { it * 3.6 }
@@ -121,7 +122,7 @@ class SpeedWindField(ext: String, repo: WeatherRepository, ride: RideValues) : D
 class PowerWindField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-power-wind", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         val v = powerW?.roundToInt()?.toString() ?: "–"
-        Draw.double(canvas, w, h, palette, "Power", "Power", v, "W", palette.text, windSecond(palette, state.rel))
+        Draw.number(canvas, w, h, palette, Icon.POWER, "Power", v, null, windSecond(palette, state.rel))
     }
 
     override fun value(state: FieldState) = powerW
@@ -130,7 +131,7 @@ class PowerWindField(ext: String, repo: WeatherRepository, ride: RideValues) : D
 /** Distance to the finish, with the minutes until rain beside it. */
 class DestinationRainField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-dest-rain", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val dist = toDestM ?: return waiting(canvas, w, h, palette, "Start a route")
+        val dist = toDestM ?: return waiting(canvas, w, h, palette, Icon.ROUTE, "Dist remain", "Start a route")
         val mins = state.weather?.minutesUntilRain(state.nowSec)
         val second = when {
             state.weather == null -> Second("–", "rain")
@@ -138,7 +139,7 @@ class DestinationRainField(ext: String, repo: WeatherRepository, ride: RideValue
             mins == 0 -> Second("", "rain now", "rain", palette.red)
             else -> Second(mins.toString(), "min rain", "rain", Draw.soonColor(palette, mins))
         }
-        Draw.double(canvas, w, h, palette, "To destination", "To dest", Pairs.km(dist), "km", palette.text, second)
+        Draw.number(canvas, w, h, palette, Icon.ROUTE, "Dist remain", Pairs.km(dist), null, second)
     }
 
     override fun value(state: FieldState) = toDestM?.let { it / 1000 }
@@ -147,11 +148,32 @@ class DestinationRainField(ext: String, repo: WeatherRepository, ride: RideValue
 /** Your arrival time, with the sunset beside it. */
 class EtaSunsetField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-eta-sunset", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val eta = eta(state.nowSec) ?: return waiting(canvas, w, h, palette, "Start a route")
+        val eta = eta(state.nowSec) ?: return waiting(canvas, w, h, palette, Icon.CLOCK, "ETA", "Start a route")
         val sunset = state.weather?.sunset
         val second = if (sunset != null) Second(Draw.clock(sunset, offset(state)), "sunset", "sun") else Second("–", "sun")
-        Draw.double(canvas, w, h, palette, "ETA", "ETA", Draw.clock(eta, offset(state)), "", palette.text, second)
+        Draw.number(canvas, w, h, palette, Icon.CLOCK, "ETA", Draw.clock(eta, offset(state)), null, second)
     }
 
     override fun value(state: FieldState) = eta(state.nowSec)?.let { ((it - state.nowSec) / 60).toDouble() }
+}
+
+/**
+ * 3-second power on a background in your power zone colour (zones from your Karoo rider profile),
+ * with the headwind or tailwind in a dark pill beside it, readable on every zone colour.
+ */
+class PowerZoneField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "power-zone-wind", repo, ride) {
+    override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
+        val watts = if (previewing) 252.0 else ride.power3sW
+        val zones = if (previewing) Pairs.sampleZones else ride.powerZones
+        val zone = watts?.let { Pairs.zoneIndex(it, zones) }
+        val fill = zone?.let { Palette.ZONES[it.coerceAtMost(Palette.ZONES.lastIndex)] }
+        val rel = state.rel
+        val wind = rel?.let {
+            val word = if (it.kind == WindKind.HEAD) "head" else "tail"
+            Second(abs(it.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(if (fill != null) Palette.NIGHT else palette, it.kind), pill = fill != null)
+        } ?: windSecond(palette, null)
+        Draw.number(canvas, w, h, palette, Icon.POWER, "3s power", watts?.roundToInt()?.toString() ?: "–", null, wind, fill)
+    }
+
+    override fun value(state: FieldState) = ride.power3sW
 }
