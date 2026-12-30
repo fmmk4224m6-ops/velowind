@@ -34,9 +34,11 @@ abstract class BitmapField(
 
     abstract fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState)
 
-    /** True while drawing the sample shown in the Karoo's page editor. */
-    protected var previewing = false
-        private set
+    /**
+     * True while drawing the sample shown in the Karoo's page editor. Kept per drawing thread, so a
+     * field shown in the editor and on a ride page at the same time never mixes the two.
+     */
+    protected val previewing: Boolean get() = drawingPreview.get() == true
 
     /** The number this field stands for, so the Karoo can also use it as a plain numeric value. */
     open fun value(state: FieldState): Double? = null
@@ -45,7 +47,7 @@ abstract class BitmapField(
         val now = System.currentTimeMillis()
         if (preview) {
             val sample = Weather.sample(now / 1000)
-            return FieldState(sample, WindMath.relative(sample.windSpeedKmh, sample.windFromDeg, 45.0), now / 1000)
+            return FieldState(sample, WindMath.relative(sample.windSpeedKmh, sample.windFromDeg, 45.0), now / 1000, preview = true)
         }
         val weather = repo.weather.value
         val heading = repo.heading.value
@@ -79,15 +81,31 @@ abstract class BitmapField(
         val h = config.viewSize.second.coerceIn(1, MAX_PX)
         val job = CoroutineScope(Dispatchers.IO).launch {
             // Always draw the newest heading and weather, once a second (the most the Karoo accepts).
-            // Nothing is queued, so the picture never falls behind your turns.
+            // Nothing is queued, so the picture never falls behind your turns. Two pictures are reused
+            // in turn (no new memory each second), and a frame that looks the same as the last one
+            // is not sent at all: most weather fields change only every few minutes.
+            val frames = arrayOf(Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888), Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888))
+            var shown = -1
+            var lastSent = 0L
             while (isActive) {
                 val started = System.currentTimeMillis()
-                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                previewing = config.preview
-                draw(Canvas(bitmap), w, h, Palette.forContext(context), currentState(config.preview))
-                val views = RemoteViews(context.packageName, R.layout.field_image)
-                views.setImageViewBitmap(R.id.field_image, bitmap)
-                emitter.updateView(views)
+                val next = if (shown == 0) 1 else 0
+                val bitmap = frames[next]
+                bitmap.eraseColor(0)
+                drawingPreview.set(config.preview)
+                try {
+                    draw(Canvas(bitmap), w, h, Palette.forContext(context), currentState(config.preview))
+                } finally {
+                    drawingPreview.set(false)
+                }
+                val same = shown >= 0 && bitmap.sameAs(frames[shown])
+                if (!same || started - lastSent > RESEND_MS) {
+                    val views = RemoteViews(context.packageName, R.layout.field_image)
+                    views.setImageViewBitmap(R.id.field_image, bitmap)
+                    emitter.updateView(views)
+                    shown = next
+                    lastSent = started
+                }
                 delay((FRAME_MS - (System.currentTimeMillis() - started)).coerceAtLeast(50))
             }
         }
@@ -97,5 +115,8 @@ abstract class BitmapField(
     companion object {
         private const val MAX_PX = 800
         private const val FRAME_MS = 1000L
+        /** Even an unchanged picture is sent again after this long, in case the Karoo dropped one. */
+        private const val RESEND_MS = 30_000L
+        private val drawingPreview = ThreadLocal<Boolean>()
     }
 }

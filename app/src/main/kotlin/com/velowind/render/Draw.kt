@@ -19,7 +19,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Everything a field needs to draw itself. [rel] is null while there is no GPS heading (e.g. standing still). */
-data class FieldState(val weather: Weather?, val rel: RelativeWind?, val nowSec: Long)
+data class FieldState(val weather: Weather?, val rel: RelativeWind?, val nowSec: Long, val preview: Boolean = false)
 
 object Draw {
     private val light: Typeface get() = Fonts.value
@@ -34,6 +34,7 @@ object Draw {
     fun kindColor(p: Palette, kind: WindKind?) = when (kind) {
         WindKind.HEAD -> p.orange
         WindKind.TAIL -> p.green
+        WindKind.CROSS -> p.cross
         null -> p.muted
     }
 
@@ -45,88 +46,118 @@ object Draw {
         else -> p.green
     }
 
-    /** Clock time (HH:mm) at the forecast location. */
+    /** Clock time (HH:mm) at the forecast location. Formatters are made once per thread and offset. */
     fun clock(epochSec: Long, utcOffsetSeconds: Int): String =
-        SimpleDateFormat("HH:mm", Locale.getDefault()).apply { timeZone = SimpleTimeZone(utcOffsetSeconds * 1000, "forecast") }
-            .format(Date(epochSec * 1000))
+        formatters.get()!!.getOrPut(utcOffsetSeconds) {
+            SimpleDateFormat("HH:mm", Locale.getDefault()).apply { timeZone = SimpleTimeZone(utcOffsetSeconds * 1000, "forecast") }
+        }.format(Date(epochSec * 1000))
+
+    private val formatters = ThreadLocal.withInitial { HashMap<Int, SimpleDateFormat>() }
 
     fun background(c: Canvas, p: Palette) = c.drawColor(p.bg)
 
-    /** A short note in place of the value (waiting for weather, no route…), under the field's header when it has one. */
+    /**
+     * A short note in place of the value ("Start a route"), under the field's header when it has one.
+     * While waiting for weather or a heading, a dimmed "--" stands in the number's place, like the
+     * Karoo shows without a sensor.
+     */
     fun message(c: Canvas, w: Int, h: Int, p: Palette, text: String, icon: Icon? = null, title: String? = null) {
         background(c, p)
+        if (title != null && (text == WAITING || text == NO_HEADING)) {
+            val hd = header(c, w, h, p, icon, title)
+            val room = h - hd.bottom - hd.pad * 0.3f
+            val dp = paint(p.muted, (room * 1.0f).coerceAtLeast(MIN_TEXT), Fonts.value).apply { textAlign = Paint.Align.RIGHT }
+            c.drawText("--", w - hd.pad, h - hd.pad * 0.55f, dp)
+            return
+        }
         val top = if (title != null) header(c, w, h, p, icon, title).bottom else 0f
         val tp = fit(paint(p.muted, min(w, h) * 0.12f, light).apply { textAlign = Paint.Align.CENTER }, text, w * 0.9f)
         c.drawText(text, w / 2f, (top + h) / 2f + tp.textSize / 3, tp)
     }
 
 
-    /** Minimal tick-ring gauge: speed in the middle, an arc and dot from your heading (top) to where the wind comes from. */
-    fun gauge(c: Canvas, cx: Float, cy: Float, radius: Float, p: Palette, speed: Double, rel: RelativeWind?) {
-        val tickOuter = radius
-        val n = 48
+    /**
+     * The wind around you, seen from above: you are the chevron in the middle, riding up. The arrow
+     * is the wind blowing across you, from the dot (where it comes from) to where it goes, in the
+     * colour of what it does to you: orange headwind, green tailwind, white (black by day) crosswind.
+     */
+    fun ring(c: Canvas, cx: Float, cy: Float, r: Float, p: Palette, rel: RelativeWind?) {
+        c.drawCircle(cx, cy, r, paint(p.line).apply { style = Paint.Style.STROKE; strokeWidth = maxOf(1.5f, r * 0.025f) })
         val tp = paint(p.tick).apply { strokeCap = Paint.Cap.ROUND }
-        for (i in 0 until n) {
-            val a = Math.toRadians(i * 360.0 / n)
-            val major = i % (n / 8) == 0
-            val len = radius * if (major) 0.11f else 0.05f
+        val ro = r * 0.97f
+        for (i in 0 until 16) {
+            val a = Math.toRadians(i * 22.5)
+            val major = i % 4 == 0
+            val len = r * if (major) 0.14f else 0.07f
             tp.color = if (major) p.tickMajor else p.tick
-            tp.strokeWidth = radius * if (major) 0.025f else 0.015f
-            c.drawLine(
-                cx + (tickOuter * sin(a)).toFloat(), cy - (tickOuter * cos(a)).toFloat(),
-                cx + ((tickOuter - len) * sin(a)).toFloat(), cy - ((tickOuter - len) * cos(a)).toFloat(), tp,
-            )
+            tp.strokeWidth = r * if (major) 0.03f else 0.02f
+            val s = sin(a).toFloat(); val k = cos(a).toFloat()
+            c.drawLine(cx + ro * s, cy - ro * k, cx + (ro - len) * s, cy - (ro - len) * k, tp)
         }
-        val inner = radius * 0.78f
-        val ring = paint(p.line).apply { style = Paint.Style.STROKE; strokeWidth = radius * 0.016f }
-        c.drawCircle(cx, cy, inner, ring)
-
-        // Your heading: a small triangle at the top.
-        val tri = Path().apply {
-            val top = cy - radius * 0.86f
-            moveTo(cx, top); lineTo(cx + radius * 0.06f, top + radius * 0.1f); lineTo(cx - radius * 0.06f, top + radius * 0.1f); close()
-        }
-        c.drawPath(tri, paint(p.text))
-
-        val color = kindColor(p, rel?.kind)
         if (rel != null) {
-            val ang = rel.relativeAngle
-            val sweep = if (ang <= 180) ang else ang - 360
-            val arc = paint(color).apply { style = Paint.Style.STROKE; strokeWidth = radius * 0.04f; strokeCap = Paint.Cap.ROUND }
-            c.drawArc(RectF(cx - inner, cy - inner, cx + inner, cy + inner), -90f, sweep.toFloat(), false, arc)
-            val a = Math.toRadians(ang)
-            c.drawCircle(cx + (inner * sin(a)).toFloat(), cy - (inner * cos(a)).toFloat(), radius * 0.075f, paint(color))
+            val col = kindColor(p, rel.kind)
+            val a = Math.toRadians(rel.relativeAngle)
+            val dx = -sin(a).toFloat(); val dy = cos(a).toFloat() // the way the wind blows
+            val nx = -dy; val ny = dx
+            val sx = cx - dx * r * 0.80f; val sy = cy - dy * r * 0.80f
+            val tx = cx + dx * r * 0.86f; val ty = cy + dy * r * 0.86f
+            val bx = tx - dx * r * 0.26f; val by = ty - dy * r * 0.26f
+            val hw = r * 0.16f
+            c.drawLine(sx, sy, bx + dx * 2, by + dy * 2, paint(col).apply { strokeWidth = r * 0.085f; strokeCap = Paint.Cap.ROUND })
+            val head = Path().apply { moveTo(tx, ty); lineTo(bx + nx * hw, by + ny * hw); lineTo(bx - nx * hw, by - ny * hw); close() }
+            c.drawPath(head, paint(col).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = r * 0.03f; strokeJoin = Paint.Join.ROUND })
+            c.drawCircle(sx, sy, r * 0.1f, paint(col))
         }
-        val np = paint(color, radius * 0.62f, light).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(speed.roundToInt().toString(), cx, cy + np.textSize * 0.3f, np)
-        val up = paint(p.muted, (radius * 0.15f).coerceAtLeast(12f)).apply { textAlign = Paint.Align.CENTER }
-        c.drawText("km/h", cx, cy + np.textSize * 0.3f + up.textSize * 1.3f, up)
+        // You.
+        val b = r * 0.24f
+        c.drawCircle(cx, cy, b * 1.15f, paint(p.bg))
+        val you = Path().apply {
+            moveTo(cx, cy - b); lineTo(cx + b * 0.78f, cy + b * 0.85f); lineTo(cx, cy + b * 0.45f); lineTo(cx - b * 0.78f, cy + b * 0.85f); close()
+        }
+        c.drawPath(you, paint(p.text).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = b * 0.12f; strokeJoin = Paint.Join.ROUND })
     }
 
-    /** The big wind field: gauge, plus words when there is room beside it. */
+    /**
+     * The wind gauge field: the ring, and one number — the wind that matters to you now (the part
+     * against you, behind you or from the side, whichever is strongest), with HEAD, TAIL or CROSS.
+     */
     fun windGauge(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, "Waiting…", Icon.WIND, "Wind")
+        s.weather ?: return message(c, w, h, p, WAITING, Icon.WIND, "Wind")
         background(c, p)
-        val pad = min(w, h) * 0.06f
+        val rel = s.rel
+        val col = kindColor(p, rel?.kind)
+        val value = rel?.main?.roundToInt()?.toString() ?: "--"
+        val vp = paint(if (rel == null) p.muted else col, 10f, Fonts.value).apply { textAlign = Paint.Align.RIGHT }
         val wide = w > h * 1.5f
-        val r = (if (wide) min(h.toFloat(), w * 0.48f) else min(w, h).toFloat()) / 2f - pad
-        val cx = if (wide) pad + r else w / 2f
-        val cy = h / 2f
-        gauge(c, cx, cy, r, p, wx.windSpeedKmh, s.rel)
-        header(c, w, h, p, Icon.WIND, "Wind")
-        if (!wide) return
-        val x = cx + r + pad * 1.4f
-        val room = w - x - pad
-        val big = min(h * 0.2f, room / 4.2f)
-        val kindWord = when (s.rel?.kind) { WindKind.HEAD -> "Headwind"; WindKind.TAIL -> "Tailwind"; null -> "No heading" }
-        val side = (s.rel?.let { it.sideLabel } ?: "start riding").uppercase(Locale.getDefault())
-        val sideP = fit(paint(p.muted, (big * 0.36f).coerceAtLeast(MIN_TEXT)).apply { letterSpacing = 0.08f }, side, room)
-        val kindP = fit(paint(kindColor(p, s.rel?.kind), big, light), kindWord, room)
-        val gust = "Gusts ${wx.gustKmh.roundToInt()} km/h"
-        val gustP = fit(paint(p.muted, (big * 0.45f).coerceAtLeast(MIN_TEXT), light), gust, room)
-        c.drawText(side, x, cy - big * 0.9f, sideP)
-        c.drawText(kindWord, x, cy + big * 0.35f, kindP)
-        c.drawText(gust, x, cy + big * 1.2f, gustP)
+        if (wide) {
+            val hd = header(c, w, h, p, Icon.WIND, "Wind", iconBeside = true)
+            val pad = hd.pad
+            val r = (h - pad * 0.6f) / 2 - pad * 0.2f
+            val cx = pad + r
+            ring(c, cx, h / 2f + pad * 0.1f, r, p, rel)
+            val x0 = cx + r + pad * 1.6f
+            val ls = maxOf(13f, hd.titleSize * 0.7f)
+            if (rel != null) {
+                val word = when (rel.kind) { WindKind.HEAD -> "Headwind"; WindKind.TAIL -> "Tailwind"; WindKind.CROSS -> "Crosswind" }
+                drawLabel(c, x0, hd.bottom + ls * 2.2f, ls, word.uppercase(Locale.getDefault()), paint(col, ls, Fonts.label).apply { letterSpacing = 0.04f }, rel.relativeAngle)
+            }
+            vp.textSize = (h - hd.bottom) * 0.8f
+            fit(vp, value, w - x0 - pad)
+            c.drawText(value, w - pad, h - pad * 0.55f, vp)
+            return
+        }
+        val hd = header(c, w, h, p, Icon.WIND, "Wind")
+        val pad = hd.pad
+        val room = h - hd.bottom
+        val r = min(w * 0.30f, room * 0.40f)
+        ring(c, w / 2f, hd.bottom + room * 0.40f, r, p, rel)
+        vp.textSize = min(room * 0.34f, w * 0.28f).coerceAtLeast(MIN_TEXT)
+        c.drawText(value, w - pad, h - pad * 0.55f, vp)
+        if (rel != null) {
+            val ls = maxOf(12f, hd.titleSize * 0.66f)
+            val word = when (rel.kind) { WindKind.HEAD -> "HEAD"; WindKind.TAIL -> "TAIL"; WindKind.CROSS -> "CROSS" }
+            drawLabel(c, pad, h - pad * 0.55f - vp.textSize * 0.08f, ls, word, paint(col, ls, Fonts.label).apply { letterSpacing = 0.04f }, rel.relativeAngle)
+        }
     }
 
     /** Shrinks [paint]'s text size until [text] fits in [maxW] pixels (never below 10 px). */
@@ -143,7 +174,10 @@ object Draw {
      * The Karoo's field header: the icon top left and the title top right, in capitals, in the
      * Karoo's font. A long title wraps onto two lines and only then gets smaller.
      */
-    fun header(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, ink: Int = p.text, iconColor: Int = p.icon): Header {
+    fun header(
+        c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, ink: Int = p.text, iconColor: Int = p.icon,
+        iconBeside: Boolean = false,
+    ): Header {
         val pad = min(w, h) * 0.06f
         val ts = min(w * 0.125f, h * 0.19f).coerceIn(MIN_TEXT, 30f)
         val iconSize = ts * 1.0f
@@ -162,7 +196,11 @@ object Draw {
         val lh = tp.textSize * 1.02f
         var y = pad + tp.textSize * 0.82f
         for (l in lines) { c.drawText(l, w - pad, y, tp); y += lh }
-        if (icon != null) Icons.draw(c, icon, pad, pad, iconSize, iconColor)
+        if (icon != null) {
+            // Beside the title when something else (the wind ring) fills the top left.
+            val ix = if (iconBeside) w - pad - widest * tp.textSize / ts - iconSize - pad * 0.5f else pad
+            Icons.draw(c, icon, ix, pad, iconSize, iconColor)
+        }
         return Header(pad, pad + lh * lines.size, tp.textSize)
     }
 
@@ -293,34 +331,51 @@ object Draw {
         c.restore()
     }
 
-    /** Rain in the next 2 hours: pill bars that get darker as the rain gets heavier, with clock times below. */
+    /**
+     * Rain in the next 2 hours. The minutes until rain are the big number (red under 15, orange
+     * under 30, green otherwise); the total and the chance of rain sit beside it. Bars get darker
+     * as the rain gets heavier and paler when it is less likely; the first one is "now".
+     */
     fun rain(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, "Waiting…", Icon.RAIN, "Rain 2 h")
+        val wx = s.weather ?: return message(c, w, h, p, WAITING, Icon.RAIN, "Rain 2 h")
         background(c, p)
-        // Narrow fields (half the screen width or less) show fewer times.
         val compact = w < 320
         val hd = header(c, w, h, p, Icon.RAIN, "Rain 2 h")
         val pad = hd.pad
-        val textSize = (hd.titleSize * 0.95f).coerceAtLeast(MIN_TEXT)
+        val ls = maxOf(11f, hd.titleSize * 0.6f)
+        val ns = min((h - hd.bottom) * 0.36f, w * 0.2f).coerceAtLeast(MIN_TEXT)
+        val nb = hd.bottom + ns * 0.78f + pad * 0.15f
         val mins = wx.minutesUntilRain(s.nowSec)
-        val (lead, value) = when {
-            mins == null -> "Dry for " to "2 h"
-            mins == 0 -> "" to "Raining now"
-            else -> (if (compact) "Rain in " else "Starts in ") to "$mins min"
+        val main = when (mins) { null -> "Dry"; 0 -> "Now"; else -> mins.toString() }
+        val vp = paint(soonColor(p, mins), ns, Fonts.value).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(main, w - pad, nb, vp)
+        val lp = paint(p.muted, ls, Fonts.label).apply { letterSpacing = 0.04f }
+        if (mins != null && mins > 0) {
+            lp.textAlign = Paint.Align.RIGHT
+            c.drawText("MIN", w - pad - vp.measureText(main) - ls * 0.4f, nb, lp)
+            lp.textAlign = Paint.Align.LEFT
         }
-        val top = hd.bottom + textSize * 0.95f
-        val vp = paint(soonColor(p, mins), textSize, medium)
-        val hp = paint(p.text, textSize, light)
-        c.drawText(lead, pad, top, hp)
-        c.drawText(value, pad + hp.measureText(lead), top, vp)
+        // Total and chance, bottom left of the number row.
+        val sp = paint(p.text, ns * 0.5f, Fonts.value)
+        val total = com.velowind.ride.Pairs.rainAheadMm(wx, s.nowSec)
+        val totalText = if (compact) com.velowind.ride.Pairs.mm(total) else "${com.velowind.ride.Pairs.mm(total)} mm"
+        val totalLabel = if (compact) "MM" else "IN 2 H"
+        c.drawText(totalLabel, pad, nb - sp.textSize * 0.9f, lp)
+        c.drawText(totalText, pad, nb, sp)
+        val chance = wx.rainChance(s.nowSec)
+        if (!compact && chance != null) {
+            val x2 = pad + maxOf(lp.measureText(totalLabel), sp.measureText(totalText)) + pad * 3.2f
+            c.drawText("CHANCE", x2, nb - sp.textSize * 0.9f, lp)
+            c.drawText("$chance%", x2, nb, sp)
+        }
 
-        val timeSize = (h * 0.075f).coerceIn(MIN_TEXT * 0.9f, 22f)
-        val chartTop = top + textSize * 0.6f
-        val chartBottom = h - pad - timeSize * 1.5f
+        val timeSize = (h * 0.07f).coerceIn(12f, 18f)
+        val chartTop = nb + pad * 0.9f
+        val chartBottom = h - pad - timeSize * 1.3f
         val chartH = chartBottom - chartTop
         val slots = wx.rain
         if (slots.isEmpty() || chartH <= 0) return
-        val gap = w * 0.015f
+        val gap = w * 0.018f
         val barW = (w - 2 * pad - gap * (slots.size - 1)) / slots.size
         val bar = paint(p.line)
         slots.forEachIndexed { i, slot ->
@@ -328,22 +383,20 @@ object Draw {
             val f = (slot.mm / HEAVY_MM).toFloat().coerceIn(0f, 1f)
             val bh = if (dry) min(barW * 0.4f, chartH * 0.15f) else maxOf(min(barW, chartH * 0.3f), chartH * (0.15f + 0.85f * f))
             bar.color = if (dry) p.line else Palette.mix(p.rainLight, p.rainHeavy, 0.25f + 0.75f * f)
+            if (!dry && slot.chancePct != null) bar.alpha = (255 * (0.35f + 0.65f * slot.chancePct / 100f)).roundToInt().coerceIn(0, 255)
             val x = pad + i * (barW + gap)
             val r = min(barW / 2, bh / 2)
             c.drawRoundRect(RectF(x, chartBottom - bh, x + barW, chartBottom), r, r, bar)
         }
-        // Clock times under the chart.
-        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
-            timeZone = SimpleTimeZone(wx.utcOffsetSeconds * 1000, "forecast")
-        }
-        val tp = paint(p.muted, timeSize)
+        // "now", then clock times under the chart.
         val n = slots.size
         val marks = if (compact) listOf(0, n / 2, n) else (0..n step 2).toList()
         for (i in marks) {
             val t = if (i < n) slots[i].time else slots.last().time + 900
+            val tp = if (i == 0) paint(p.text, timeSize, Fonts.label) else paint(p.muted, timeSize)
             tp.textAlign = when (i) { 0 -> Paint.Align.LEFT; n -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
             val x = if (i == n) w - pad else pad + i * (barW + gap) - if (i == 0) 0f else gap / 2
-            c.drawText(fmt.format(Date(t * 1000)), x, h - pad, tp)
+            c.drawText(if (i == 0) "now" else clock(t, wx.utcOffsetSeconds), x, h - pad * 0.8f, tp)
         }
     }
 
@@ -352,6 +405,8 @@ object Draw {
 
     /** Smallest text drawn, in pixels, so small fields stay readable. */
     private const val MIN_TEXT = 14f
+    const val WAITING = "Waiting…"
+    const val NO_HEADING = "No heading"
     /** Below this width (in pixels) a field counts as narrow: three across the Karoo's screen. */
     private const val NARROW = 200
 }

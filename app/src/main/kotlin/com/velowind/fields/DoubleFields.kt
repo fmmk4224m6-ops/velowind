@@ -35,11 +35,13 @@ abstract class DoubleField(ext: String, typeId: String, repo: WeatherRepository,
     /** The wind beside a ride value: "12 head" in orange or "8 tail" in green. */
     protected fun windSecond(p: Palette, rel: RelativeWind?): Second {
         if (rel == null) return Second("–", "wind")
-        val word = if (rel.kind == WindKind.HEAD) "head" else "tail"
-        return Second(abs(rel.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(p, rel.kind), arrowDeg = rel.relativeAngle)
+        val word = kindWord(rel.kind)
+        return Second(rel.main.roundToInt().toString(), word, word, Draw.kindColor(p, rel.kind), arrowDeg = rel.relativeAngle)
     }
 
-    protected fun waiting(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon, title: String, text: String = "Waiting…") =
+    protected fun kindWord(kind: WindKind) = when (kind) { WindKind.HEAD -> "head"; WindKind.TAIL -> "tail"; WindKind.CROSS -> "cross" }
+
+    protected fun waiting(c: Canvas, w: Int, h: Int, p: Palette, icon: Icon, title: String, text: String = Draw.WAITING) =
         Draw.message(c, w, h, p, text, icon, title)
 }
 
@@ -47,11 +49,11 @@ abstract class DoubleField(ext: String, typeId: String, repo: WeatherRepository,
 class HeadwindGustField(ext: String, repo: WeatherRepository, ride: RideValues) : DoubleField(ext, "dbl-headwind-gust", repo, ride) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
         val wx = state.weather ?: return waiting(canvas, w, h, palette, Icon.WIND, "Headwind")
-        val rel = state.rel ?: return waiting(canvas, w, h, palette, Icon.WIND, "Headwind", "No heading")
-        val title = if (rel.kind == WindKind.HEAD) "Headwind" else "Tailwind"
+        val rel = state.rel ?: return waiting(canvas, w, h, palette, Icon.WIND, "Headwind", Draw.NO_HEADING)
+        val title = HeadwindField.title(rel.kind)
         Draw.number(
             canvas, w, h, palette, Icon.WIND, title,
-            abs(rel.headwindComponent).roundToInt().toString(), Draw.kindColor(palette, rel.kind),
+            rel.main.roundToInt().toString(), Draw.kindColor(palette, rel.kind),
             Second(wx.gustKmh.roundToInt().toString(), "gust"),
         )
     }
@@ -169,8 +171,8 @@ class PowerZoneField(ext: String, repo: WeatherRepository, ride: RideValues) : D
         val fill = zone?.let { Palette.ZONES[it.coerceAtMost(Palette.ZONES.lastIndex)] }
         val rel = state.rel
         val wind = rel?.let {
-            val word = if (it.kind == WindKind.HEAD) "head" else "tail"
-            Second(abs(it.headwindComponent).roundToInt().toString(), word, word, Draw.kindColor(if (fill != null) Palette.NIGHT else palette, it.kind), pill = fill != null, arrowDeg = it.relativeAngle)
+            val word = kindWord(it.kind)
+            Second(it.main.roundToInt().toString(), word, word, Draw.kindColor(if (fill != null) Palette.NIGHT else palette, it.kind), pill = fill != null, arrowDeg = it.relativeAngle)
         } ?: windSecond(palette, null)
         Draw.number(canvas, w, h, palette, Icon.POWER, "3s power", watts?.roundToInt()?.toString() ?: "–", null, wind, fill)
     }

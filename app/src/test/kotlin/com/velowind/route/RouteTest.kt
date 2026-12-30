@@ -36,11 +36,11 @@ class RouteTest {
         val pts = RouteForecast.samplePoints(line, 2)
         val now = 1_000_000L
         // Hour 0: wind from the north (headwind riding north). Hour 1: wind from the south (tailwind).
-        val fc = PointForecast(longArrayOf(now, now + 3600), doubleArrayOf(20.0, 20.0), doubleArrayOf(0.0, 180.0), doubleArrayOf(0.0, 2.0))
+        val fc = PointForecast(0, longArrayOf(now, now + 3600), doubleArrayOf(20.0, 20.0), doubleArrayOf(0.0, 180.0), doubleArrayOf(0.0, 2.0))
         // 11 km at 2 m/s takes over an hour, so the end point uses hour 1.
         val chart = RouteForecast.chart(pts, listOf(fc, fc), line.lengthM, 0.0, 2.0, now)
-        assertEquals(20.0, chart.headwindKmh[0], 0.01)
-        assertEquals(-20.0, chart.headwindKmh[1], 0.01)
+        assertEquals(13.0, chart.headwindKmh[0], 0.01)
+        assertEquals(-13.0, chart.headwindKmh[1], 0.01)
         assertEquals(2.0, chart.rainMm[1], 0.001)
     }
 

@@ -7,6 +7,8 @@ data class RainSlot(
     val time: Long,
     /** Rain in this 15-minute slot, mm. */
     val mm: Double,
+    /** Chance of rain in the hour this slot falls in, 0–100, when the forecast has it. */
+    val chancePct: Int? = null,
 )
 
 data class Weather(
@@ -36,6 +38,16 @@ data class Weather(
         return (((first.time - nowEpochSec).coerceAtLeast(0)) / 60).toInt()
     }
 
+    /**
+     * Chance of rain in the next 2 hours, 0–100: the highest chance among the slots where rain is
+     * forecast, or among all of them when it stays dry. Null when the forecast has no chance.
+     */
+    fun rainChance(nowEpochSec: Long): Int? {
+        val ahead = rain.filter { it.time + 15 * 60 > nowEpochSec }
+        val wet = ahead.filter { it.mm >= RAIN_THRESHOLD_MM }
+        return (wet.ifEmpty { ahead }).mapNotNull { it.chancePct }.maxOrNull()
+    }
+
     companion object {
         /** Less than this per 15 minutes is treated as dry. */
         const val RAIN_THRESHOLD_MM = 0.1
@@ -45,6 +57,7 @@ data class Weather(
                 "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature,relative_humidity_2m,uv_index" +
                 "&daily=sunrise,sunset&forecast_days=1" +
                 "&minutely_15=precipitation&forecast_minutely_15=8" +
+                "&hourly=precipitation_probability&forecast_hours=4" +
                 "&wind_speed_unit=kmh&timeformat=unixtime&timezone=auto"
 
         fun airQualityUrl(lat: Double, lng: Double): String =
@@ -62,16 +75,30 @@ data class Weather(
             val m15 = root.getJSONObject("minutely_15")
             val times = m15.getJSONArray("time")
             val precip = m15.getJSONArray("precipitation")
-            val rain = (0 until times.length()).map { i ->
-                RainSlot(times.getLong(i), if (precip.isNull(i)) 0.0 else precip.getDouble(i))
+            // Chance of rain is hourly; each 15-minute slot takes its hour's chance.
+            val hourly = root.optJSONObject("hourly")
+            val hTimes = hourly?.optJSONArray("time")
+            val hChance = hourly?.optJSONArray("precipitation_probability")
+            fun chanceAt(t: Long): Int? {
+                if (hTimes == null || hChance == null) return null
+                var found: Int? = null
+                for (i in 0 until hTimes.length()) {
+                    if (hTimes.getLong(i) <= t && !hChance.isNull(i)) found = hChance.getInt(i)
+                }
+                return found
             }
+            val rain = (0 until times.length()).map { i ->
+                val t = times.getLong(i)
+                RainSlot(t, if (precip.isNull(i)) 0.0 else precip.getDouble(i), chanceAt(t))
+            }
+            val f = WindMath.BIKE_HEIGHT_FACTOR
             return Weather(
                 fetchedAt = now,
                 lat = lat,
                 lng = lng,
-                windSpeedKmh = current.getDouble("wind_speed_10m"),
+                windSpeedKmh = current.getDouble("wind_speed_10m") * f,
                 windFromDeg = current.getDouble("wind_direction_10m"),
-                gustKmh = current.optDouble("wind_gusts_10m", current.getDouble("wind_speed_10m")),
+                gustKmh = current.optDouble("wind_gusts_10m", current.getDouble("wind_speed_10m")) * f,
                 temperatureC = current.optDouble("temperature_2m", Double.NaN),
                 feelsLikeC = current.optDouble("apparent_temperature", Double.NaN),
                 rain = rain,
@@ -86,9 +113,10 @@ data class Weather(
         /** Sample data for the field previews in the Karoo's page editor. */
         fun sample(now: Long): Weather {
             val start = now - now % 900
-            val mm = listOf(0.0, 0.0, 0.0, 0.4, 1.2, 2.1, 0.9, 0.2)
+            val mm = listOf(0.0, 0.0, 0.2, 0.6, 1.4, 1.9, 0.8, 0.2)
+            val chance = listOf(20, 20, 40, 55, 75, 80, 70, 50)
             return Weather(
-                now, 0.0, 0.0, 18.0, 80.0, 27.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v) }, 0,
+                now, 0.0, 0.0, 12.0, 80.0, 18.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v, chance[i]) }, 0,
                 humidityPct = 72.0, uvIndex = 2.0, sunrise = now - 6 * 3600, sunset = now + 6720, aqi = 18,
             )
         }

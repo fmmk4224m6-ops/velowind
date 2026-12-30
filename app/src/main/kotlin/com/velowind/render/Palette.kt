@@ -10,6 +10,8 @@ data class Palette(
     val green: Int, val orange: Int, val red: Int, val rainLight: Int, val rainHeavy: Int,
     /** Field icons, in the Karoo's mint. */
     val icon: Int,
+    /** Crosswind: white by night, black by day. */
+    val cross: Int = text,
 ) {
     companion object {
         val NIGHT = Palette(

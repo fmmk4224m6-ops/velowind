@@ -26,6 +26,10 @@ Two values in one field: the main value big and in its colour, a smaller second 
 | Double · To destination + rain | Distance to the finish (needs a route) | Minutes until rain |
 | Double · ETA + sunset | Arrival time (needs a route) | Sunset time |
 
+### Wind you feel
+
+Forecasts give the wind 10 m above the ground. Velowind shows about 65% of it, roughly what you feel on a bike, gusts included. The wind gauge shows one number: the part of the wind against you (orange, HEAD), behind you (green, TAIL) or from the side (white by night, black by day, CROSS), whichever is strongest. You are the chevron in the middle; the arrow is the wind blowing across you.
+
 ### Power zone + wind
 
 3-second power on a background in your power zone colour (Z1 grey, Z2 blue, Z3 green, Z4 yellow, Z5 orange, Z6 red, Z7 purple), with the headwind or tailwind in a dark pill beside it. The zones come from your Karoo rider profile.

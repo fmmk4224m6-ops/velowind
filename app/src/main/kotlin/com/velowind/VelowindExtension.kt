@@ -34,7 +34,7 @@ import kotlinx.coroutines.cancel
 class VelowindExtension : KarooExtension(EXTENSION_ID, BuildConfig.VERSION_NAME) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val karoo by lazy { KarooSystemService(this) }
-    private val repo by lazy { WeatherRepository(karoo, scope) }
+    private val repo by lazy { WeatherRepository(this, karoo, scope) }
     private val route by lazy { RouteRepository(karoo, scope) }
     private val ride by lazy { RideValues(karoo) }
 

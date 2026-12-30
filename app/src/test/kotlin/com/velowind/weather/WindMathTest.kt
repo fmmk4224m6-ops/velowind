@@ -28,6 +28,38 @@ class WindMathTest {
         assertEquals(90.0, r.relativeAngle, 0.001)
         assertEquals("right", r.sideLabel)
         assertEquals(true, WindMath.isCross(r))
+        assertEquals(WindKind.CROSS, r.kind)
+        assertEquals(10.0, r.main, 0.001)
+    }
+
+    @Test
+    fun kindChangesAtSixtyDegrees() {
+        assertEquals(WindKind.HEAD, WindMath.relative(10.0, 55.0, 0.0).kind)
+        assertEquals(WindKind.CROSS, WindMath.relative(10.0, 65.0, 0.0).kind)
+        assertEquals(WindKind.CROSS, WindMath.relative(10.0, 115.0, 0.0).kind)
+        assertEquals(WindKind.TAIL, WindMath.relative(10.0, 125.0, 0.0).kind)
+        // Tailwind's main number is positive.
+        assertEquals(10.0, WindMath.relative(10.0, 180.0, 0.0).main, 0.001)
+    }
+
+    @Test
+    fun headingSmoothingGoesTheShortWay() {
+        assertEquals(0.0, WindMath.smoothHeading(350.0, 10.0, 0.5), 0.001)
+        assertEquals(355.0, WindMath.smoothHeading(10.0, 340.0, 0.5), 0.001)
+        assertEquals(90.0, WindMath.smoothHeading(null, 90.0, 0.5), 0.001)
+    }
+
+    @Test
+    fun parseLowersWindToBikeHeight() {
+        val json = """{"utc_offset_seconds":3600,"current":{"wind_speed_10m":20,"wind_direction_10m":90,"wind_gusts_10m":40},
+            "minutely_15":{"time":[1000,1900],"precipitation":[0,0.5]},
+            "hourly":{"time":[0,3600],"precipitation_probability":[30,80]}}"""
+        val w = Weather.parse(json, 0.0, 0.0, 0)
+        assertEquals(13.0, w.windSpeedKmh, 0.001)
+        assertEquals(26.0, w.gustKmh, 0.001)
+        assertEquals(30, w.rain[0].chancePct)
+        assertEquals(30, w.rain[1].chancePct)
+        assertEquals(30, w.rainChance(0))
     }
 
     @Test

@@ -9,6 +9,7 @@ data class RoutePoint(val distM: Double, val pos: LatLng, val bearing: Double)
 
 /** Hourly forecast at one route point. */
 class PointForecast(
+    val utcOffsetSeconds: Int,
     val times: LongArray,
     val windKmh: DoubleArray,
     val windFromDeg: DoubleArray,
@@ -31,6 +32,12 @@ data class RouteChart(
     val headwindKmh: List<Double>,
     /** Rain in mm per hour at each point. */
     val rainMm: List<Double>,
+    /** True where the wind comes mostly from the side. */
+    val cross: List<Boolean> = List(distM.size) { false },
+    /** When you get to each point, epoch seconds. */
+    val etaSec: List<Long> = emptyList(),
+    /** Offset from UTC on the route, for clock times. */
+    val utcOffsetSeconds: Int = 0,
 )
 
 object RouteForecast {
@@ -62,7 +69,7 @@ object RouteForecast {
             val h = o.getJSONObject("hourly")
             fun longs(k: String) = h.getJSONArray(k).let { a -> LongArray(a.length()) { a.getLong(it) } }
             fun doubles(k: String) = h.getJSONArray(k).let { a -> DoubleArray(a.length()) { if (a.isNull(it)) 0.0 else a.getDouble(it) } }
-            PointForecast(longs("time"), doubles("wind_speed_10m"), doubles("wind_direction_10m"), doubles("precipitation"))
+            PointForecast(o.optInt("utc_offset_seconds", 0), longs("time"), doubles("wind_speed_10m"), doubles("wind_direction_10m"), doubles("precipitation"))
         }
     }
 
@@ -73,21 +80,33 @@ object RouteForecast {
     fun chart(points: List<RoutePoint>, forecasts: List<PointForecast>, lengthM: Double, progressM: Double, speedMs: Double, nowSec: Long): RouteChart {
         val head = ArrayList<Double>()
         val rain = ArrayList<Double>()
+        val cross = ArrayList<Boolean>()
+        val etas = ArrayList<Long>()
         points.zip(forecasts).forEach { (pt, fc) ->
             val ahead = (pt.distM - progressM).coerceAtLeast(0.0)
             val eta = nowSec + (ahead / speedMs).toLong()
             val i = fc.hourIndex(eta)
-            head.add(WindMath.relative(fc.windKmh[i], fc.windFromDeg[i], pt.bearing).headwindComponent)
+            val rel = WindMath.relative(fc.windKmh[i] * WindMath.BIKE_HEIGHT_FACTOR, fc.windFromDeg[i], pt.bearing)
+            head.add(rel.headwindComponent)
+            cross.add(WindMath.isCross(rel))
             rain.add(fc.rainMm[i])
+            etas.add(eta)
         }
-        return RouteChart(lengthM, progressM, points.take(head.size).map { it.distM }, head, rain)
+        return RouteChart(
+            lengthM, progressM, points.take(head.size).map { it.distM }, head, rain, cross, etas,
+            forecasts.firstOrNull()?.utcOffsetSeconds ?: 0,
+        )
     }
 
     /** Sample chart for the field preview in the Karoo's page editor (matches the design). */
-    fun sample(): RouteChart {
+    fun sample(nowSec: Long = System.currentTimeMillis() / 1000): RouteChart {
         val wind = listOf(-.55, -.7, -.6, -.35, -.1, .2, -.25, -.5, -.2, .25, .55, .8, .75, .5, .35, .6).map { -it * 20 }
         val rain = listOf(0.0, 0.0, .05, .1, .15, .1, .05, 0.0, 0.0, .1, .35, .75, 1.0, .6, .25, .05).map { it * 3 }
         val len = 84_000.0
-        return RouteChart(len, len / 2, (0 until 16).map { len * it / 15 }, wind, rain)
+        val cross = (0 until 16).map { it in 4..6 }
+        val dist = (0 until 16).map { len * it / 15 }
+        val etas = dist.map { d -> nowSec + ((d - len / 2).coerceAtLeast(0.0) / (25 / 3.6)).toLong() }
+        val offset = java.util.TimeZone.getDefault().getOffset(nowSec * 1000) / 1000
+        return RouteChart(len, len / 2, dist, wind, rain, cross, etas, offset)
     }
 }

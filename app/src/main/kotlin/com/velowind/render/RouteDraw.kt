@@ -16,127 +16,154 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The route forecast field: wind along the route (tailwind green above the line, headwind orange below)
- * and rain along the route (darker blue = heavier), both as continuous curves. The arrow is you;
- * the part already ridden is dimmed. Start, middle and end distance under each chart.
+ * The route forecast field, in the Karoo look: wind along the route (tailwind green above the line,
+ * headwind orange below, crosswind stretches as a white bar on the line) and rain along the route
+ * (darker blue = heavier). The arrow is you; the part already ridden is dimmed. Under the charts:
+ * the start, and the distance and clock time you reach the middle and the end. Short fields keep
+ * the wind chart with a thin rain strip under it.
  */
 object RouteDraw {
-    private val medium: Typeface get() = Fonts.title
     private const val MIN_TEXT = 14f
 
-    private fun paint(color: Int, size: Float = 0f) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun paint(color: Int, size: Float = 0f, face: Typeface = Fonts.title) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = size
-        typeface = medium
+        typeface = face
     }
 
     private fun alpha(color: Int, a: Int) = Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
 
     fun draw(c: Canvas, w: Int, h: Int, p: Palette, chart: RouteChart) {
         c.drawColor(p.bg)
-        val pad = min(w, h) * 0.05f
-        val text = (h * 0.045f).coerceIn(MIN_TEXT, 22f)
-        // Tall fields get both charts; short ones only the wind.
-        val both = h >= 260
-        val kmRow = text * 1.6f
-        val headRow = text * 1.6f
-        val inner = h - 2 * pad
-        val windH = if (both) inner * 0.58f else inner
-        var y = pad
-        section(c, w, pad, y, windH, kmRow, headRow, text, p, "Wind", chart, wind = true)
-        y += windH
-        if (both) section(c, w, pad, y + pad * 0.5f, inner - windH - pad * 0.5f, kmRow, headRow, text, p, "Rain", chart, wind = false)
-    }
-
-    private fun section(
-        c: Canvas, w: Int, pad: Float, top: Float, height: Float, kmRow: Float, headRow: Float, text: Float,
-        p: Palette, title: String, chart: RouteChart, wind: Boolean,
-    ) {
-        // Title top right in the Karoo's style, with its icon; legend top left.
-        val tp = paint(p.text, text * 1.25f).apply { textAlign = Paint.Align.RIGHT }
-        val name = "Route $title".uppercase(Locale.getDefault())
-        c.drawText(name, w - pad, top + text * 1.05f, tp)
-        Icons.draw(c, if (wind) Icon.WIND else Icon.RAIN, w - pad - tp.measureText(name) - text * 1.6f, top - text * 0.05f, text * 1.3f, p.icon)
-        val legend = if (wind) listOf(p.green to "Tail", p.orange to "Head") else listOf(p.rainLight to "light", p.rainHeavy to "heavy")
-        var lx = pad
-        val lt = paint(p.muted, text * 0.9f)
-        for ((col, word) in legend) {
-            c.drawCircle(lx + text * 0.3f, top + text * 0.65f, text * 0.3f, paint(col))
-            lx += text * 0.85f
-            c.drawText(word, lx, top + text, lt)
-            lx += lt.measureText(word) + text * 0.8f
-        }
-
+        val hd = Draw.header(c, w, h, p, Icon.ROUTE_CHART, "Route forecast")
+        val pad = hd.pad
+        val ls = maxOf(11f, hd.titleSize * 0.58f)
+        val tsz = (hd.titleSize * 0.62f).coerceIn(12f, 16f)
         val left = pad
         val right = w - pad
-        val chartTop = top + headRow + text * 0.6f
-        val chartBottom = top + height - kmRow
-        if (chartBottom - chartTop < 10) return
+        val axis = h - pad * 0.7f
+        val short = h < 260
         val n = chart.distM.size
         if (n < 2 || chart.lengthM <= 0) return
         fun xAt(d: Double) = left + ((d / chart.lengthM).toFloat().coerceIn(0f, 1f)) * (right - left)
+        val lp = paint(p.muted, ls, Fonts.label).apply { letterSpacing = 0.04f }
 
-        if (wind) {
-            val mid = (chartTop + chartBottom) / 2
-            val amp = (chartBottom - chartTop) / 2 * 0.92f
-            val maxAbs = max(10.0, chart.headwindKmh.maxOf { abs(it) })
-            // Tailwind (negative headwind) goes up.
-            val pts = chart.distM.indices.map { i -> xAt(chart.distM[i]) to (mid + (chart.headwindKmh[i] / maxAbs).toFloat() * amp) }
-            val curve = smooth(pts)
-            val area = Path(curve).apply { lineTo(right, mid); lineTo(left, mid); close() }
-            val fill = paint(Color.BLACK).apply {
-                shader = LinearGradient(
-                    0f, mid - amp, 0f, mid + amp,
-                    intArrayOf(alpha(p.green, 210), alpha(p.green, 25), alpha(p.orange, 25), alpha(p.orange, 210)),
-                    floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP,
-                )
+        fun legend(y: Float, items: List<Pair<Int, String>>) {
+            var x = left
+            for ((col, word) in items) {
+                c.drawCircle(x + ls * 0.35f, y - ls * 0.36f, ls * 0.33f, paint(col))
+                val text = word.uppercase(Locale.getDefault())
+                c.drawText(text, x + ls * 0.95f, y, lp)
+                x += ls * 0.95f + lp.measureText(text) + ls * 0.9f
             }
-            c.drawLine(left, mid, right, mid, paint(p.line).apply { strokeWidth = 2f })
-            c.drawPath(area, fill)
-            val stroke = paint(Color.BLACK).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = max(3f, text * 0.18f)
-                strokeCap = Paint.Cap.ROUND
-                shader = LinearGradient(0f, mid - amp, 0f, mid + amp, intArrayOf(p.green, p.green, p.orange, p.orange), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            }
-            c.drawPath(curve, stroke)
+        }
+        val windItems = listOf(p.green to "tail", p.orange to "head", p.cross to "cross")
+        legend(hd.bottom + ls * 1.0f, if (short) windItems + (p.rainHeavy to "rain") else windItems)
+
+        val windTop = hd.bottom + ls * 2.4f + pad * 0.4f
+        val strip = max(8f, h * 0.06f)
+        val windBottom: Float
+        var rainTop = 0f
+        var rainBottom = 0f
+        if (short) {
+            windBottom = axis - tsz * 1.4f - strip - pad * 0.6f
         } else {
-            val maxMm = max(1.0, chart.rainMm.maxOrNull() ?: 0.0)
-            val span = chartBottom - chartTop
-            val pts = chart.distM.indices.map { i -> xAt(chart.distM[i]) to (chartBottom - (chart.rainMm[i] / maxMm).toFloat() * span * 0.95f) }
-            val curve = smooth(pts)
-            val area = Path(curve).apply { lineTo(right, chartBottom); lineTo(left, chartBottom); close() }
-            val fill = paint(Color.BLACK).apply {
-                shader = LinearGradient(0f, chartBottom, 0f, chartTop, p.rainLight, p.rainHeavy, Shader.TileMode.CLAMP)
+            val inner = axis - tsz * 1.4f - hd.bottom
+            windBottom = hd.bottom + inner * 0.58f
+            rainTop = windBottom + ls * 1.6f + pad * 1.2f
+            rainBottom = axis - tsz * 1.4f
+        }
+        if (windBottom - windTop < 10) return
+
+        // Wind.
+        val mid = (windTop + windBottom) / 2
+        val amp = (windBottom - windTop) / 2 * 0.92f
+        val maxAbs = max(10.0, chart.headwindKmh.maxOf { abs(it) })
+        val pts = chart.distM.indices.map { i -> xAt(chart.distM[i]) to (mid + (chart.headwindKmh[i] / maxAbs).toFloat() * amp) }
+        val curve = smooth(pts)
+        val area = Path(curve).apply { lineTo(right, mid); lineTo(left, mid); close() }
+        val fill = paint(Color.BLACK).apply {
+            shader = LinearGradient(
+                0f, mid - amp, 0f, mid + amp,
+                intArrayOf(alpha(p.green, 205), alpha(p.green, 25), alpha(p.orange, 25), alpha(p.orange, 205)),
+                floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP,
+            )
+        }
+        c.drawLine(left, mid, right, mid, paint(p.line).apply { strokeWidth = 2f })
+        c.drawPath(area, fill)
+        val stroke = paint(Color.BLACK).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(3f, hd.titleSize * 0.15f)
+            strokeCap = Paint.Cap.ROUND
+            shader = LinearGradient(0f, mid - amp, 0f, mid + amp, intArrayOf(p.green, p.green, p.orange, p.orange), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        }
+        c.drawPath(curve, stroke)
+        // Crosswind stretches: a bar on the line.
+        val step = (right - left) / (n - 1)
+        val crossPaint = paint(p.cross).apply { strokeWidth = max(4f, hd.titleSize * 0.22f); strokeCap = Paint.Cap.ROUND }
+        var i = 0
+        while (i < n) {
+            if (chart.cross.getOrElse(i) { false }) {
+                var j = i
+                while (j + 1 < n && chart.cross.getOrElse(j + 1) { false }) j++
+                c.drawLine((xAt(chart.distM[i]) - step * 0.4f).coerceAtLeast(left), mid, (xAt(chart.distM[j]) + step * 0.4f).coerceAtMost(right), mid, crossPaint)
+                i = j + 1
+            } else i++
+        }
+
+        // Rain: a chart in tall fields, a strip in short ones.
+        val rainColor = { mm: Double -> if (mm < 0.1) p.line else Palette.mix(p.rainLight, p.rainHeavy, (0.25 + 0.75 * mm / 1.4).toFloat()) }
+        val sections: List<Pair<Float, Float>>
+        if (short) {
+            val sy = windBottom + pad * 0.6f
+            for (k in 0 until n) {
+                val x1 = max(left, xAt(chart.distM[k]) - step / 2)
+                val x2 = min(right, xAt(chart.distM[k]) + step / 2)
+                c.drawRect(RectF(x1, sy, x2 + 0.5f, sy + strip), paint(rainColor(chart.rainMm[k])))
             }
-            c.drawLine(left, chartBottom, right, chartBottom, paint(p.line).apply { strokeWidth = 2f })
-            c.drawPath(area, fill)
+            sections = listOf(windTop to sy + strip)
+        } else {
+            legend(windBottom + ls * 1.6f + pad * 0.4f, listOf(p.rainLight to "light", p.rainHeavy to "heavy"))
+            val maxMm = max(1.0, chart.rainMm.maxOrNull() ?: 0.0)
+            val span = rainBottom - rainTop
+            val rp = chart.distM.indices.map { k -> xAt(chart.distM[k]) to (rainBottom - (chart.rainMm[k] / maxMm).toFloat() * span * 0.95f) }
+            val rc = smooth(rp)
+            val ra = Path(rc).apply { lineTo(right, rainBottom); lineTo(left, rainBottom); close() }
+            c.drawLine(left, rainBottom, right, rainBottom, paint(p.line).apply { strokeWidth = 2f })
+            c.drawPath(ra, paint(Color.BLACK).apply { shader = LinearGradient(0f, rainBottom, 0f, rainTop, p.rainLight, p.rainHeavy, Shader.TileMode.CLAMP) })
+            sections = listOf(windTop to windBottom + 4, rainTop to rainBottom)
         }
 
         // Ridden part dimmed, then the arrow marking you.
         val you = xAt(chart.progressM)
-        c.drawRect(RectF(left, chartTop - 2, you, chartBottom + 2), paint(alpha(p.bg, 130)))
         val dash = paint(p.text).apply {
             strokeWidth = 2f
             pathEffect = DashPathEffect(floatArrayOf(5f, 6f), 0f)
-            alpha = 160
+            alpha = 180
         }
-        c.drawLine(you, chartTop, you, chartBottom, dash)
-        val tri = Path().apply {
-            val s = text * 0.55f
-            moveTo(you - s, chartTop - s * 1.6f); lineTo(you + s, chartTop - s * 1.6f); lineTo(you, chartTop); close()
+        for ((y1, y2) in sections) {
+            c.drawRect(RectF(left, y1 - 2, you, y2 + 2), paint(alpha(p.bg, 140)))
+            c.drawLine(you, y1, you, y2, dash)
         }
+        val a = hd.titleSize * 0.32f
+        val tri = Path().apply { moveTo(you - a, windTop - a * 1.6f); lineTo(you + a, windTop - a * 1.6f); lineTo(you, windTop); close() }
         c.drawPath(tri, paint(p.text))
 
-        // Start, middle and end distance.
-        val kp = paint(p.muted, text * 0.9f)
-        val ky = top + height - kmRow * 0.25f
+        // Start, then distance and arrival time at the middle and the end.
+        val kp = paint(p.muted, tsz)
+        fun etaAt(d: Double): String {
+            if (chart.etaSec.size != n) return ""
+            val k = chart.distM.indices.minBy { abs(chart.distM[it] - d) }
+            return " · " + Draw.clock(chart.etaSec[k], chart.utcOffsetSeconds)
+        }
         kp.textAlign = Paint.Align.LEFT
-        c.drawText(km(0.0), left, ky, kp)
-        kp.textAlign = Paint.Align.CENTER
-        c.drawText(km(chart.lengthM / 2), (left + right) / 2, ky, kp)
+        c.drawText(km(0.0), left, axis, kp)
+        if (w >= 360) {
+            kp.textAlign = Paint.Align.CENTER
+            c.drawText(km(chart.lengthM / 2) + etaAt(chart.lengthM / 2), (left + right) / 2, axis, kp)
+        }
         kp.textAlign = Paint.Align.RIGHT
-        c.drawText(km(chart.lengthM), right, ky, kp)
+        c.drawText(km(chart.lengthM) + etaAt(chart.lengthM), right, axis, kp)
     }
 
     private fun km(m: Double) = "%.0f km".format(Locale.getDefault(), m / 1000)

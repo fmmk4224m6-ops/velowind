@@ -62,7 +62,7 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
   - Long titles wrap onto two lines, using the Karoo's words where they exist (DIST REMAIN, ETA).
   - Second draft (0.1.10): numbers in Regular weight filling the field, titles in Medium at Karoo size. The second value is a small label over its number, bottom left; in narrow fields (under 200 px) it moves under the title. Wind pairs get a small arrow showing where the wind blows.
   - Title text is white at night and black by day. Icons are mint (#7FD3B5 at night, #138A6A by day).
-- **Wind colours:** orange means headwind, green means tailwind. This applies to the number, the arc and dot, and the words. There is no wind-strength legend.
+- **Wind colours:** orange means headwind, green means tailwind, white (black by day) means crosswind (60° to 120° off your heading). This applies to the number, the arc and dot, and the words. There is no wind-strength legend.
 - **Rain countdown colour:** red under 15 min, orange from 15 to 30 min, green from 30 min.
 - **Rain bars:** heavier rain is darker blue and light rain is a lighter blue.
   - Night: #A9C6F6 to #2F6BFF.
@@ -79,6 +79,15 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
   - Zone colours are the same by day and by night: Z1 #A7B0BB, Z2 #4EA8F5, Z3 #5CCB7E, Z4 #F5D04B, Z5 #F0A04B, Z6 #F0645A, Z7 #B27CF2.
   - Text on the coloured fill is black, and the wind sits in a black pill.
   - Still to do: match these colours to the Karoo's exact zone colours. The owner's photo showed a mint fill, but the zone it belongs to is unknown.
+
+## Version 9 (gauge, rain, route)
+
+- **Wind at bike height:** all wind numbers are 65% of the 10 m forecast (`WindMath.BIKE_HEIGHT_FACTOR`).
+- **Wind gauge:** one number only, the head, tail or cross part, whichever is strongest, with HEAD / TAIL / CROSS. The owner asked for no side text ("FROM FRONT RIGHT") and no total wind speed or gusts on the gauge.
+- **Rain 2 h:** minutes until rain as the big number, total mm and chance of rain beside it, bars paler when less likely, "now" under the first bar.
+- **Route forecast:** standard header, crosswind as a white bar, distance and arrival time at the middle and end, rain strip in short fields.
+- **Waiting:** a dimmed "--" in the number's place.
+- **Efficiency:** two reused pictures per field, unchanged frames not sent (resent every 30 s), heading smoothed and held under 5 km/h, last weather kept for 30 min across restarts, preview flag per drawing thread.
 
 ## Build, release and update
 
