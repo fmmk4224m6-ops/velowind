@@ -30,9 +30,9 @@ object Pairs {
         return "%d:%02d".format(Locale.ROOT, s / 3600, (s % 3600) / 60)
     }
 
-    /** Rain expected from now to the end of the 2-hour forecast, mm. */
+    /** Rain expected in the next 2 hours, mm. */
     fun rainAheadMm(weather: Weather, nowSec: Long): Double =
-        weather.rain.filter { it.time + 15 * 60 > nowSec }.sumOf { it.mm }
+        weather.rainAhead(nowSec).sumOf { it.mm }
 
     /** mm with one decimal under 10, whole above. */
     fun mm(v: Double): String = if (v < 9.95) "%.1f".format(Locale.getDefault(), v) else Math.round(v).toString()

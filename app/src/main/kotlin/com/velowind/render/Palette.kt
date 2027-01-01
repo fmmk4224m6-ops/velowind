@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 
+/** The clock time of a forecast that is too old to pass as new. [expired]: too old to show its values at all. */
+data class ForecastAge(val time: String, val expired: Boolean)
+
 /** Colours from the Velowind design (version 4). The Karoo's day/night setting picks which one is used. */
 data class Palette(
     val bg: Int, val line: Int, val text: Int, val muted: Int, val tick: Int, val tickMajor: Int,
@@ -12,6 +15,8 @@ data class Palette(
     val icon: Int,
     /** Crosswind: white by night, black by day. */
     val cross: Int = text,
+    /** Set when the forecast being drawn is old or has run out, so every field can say so. */
+    val age: ForecastAge? = null,
 ) {
     companion object {
         val NIGHT = Palette(
@@ -19,10 +24,11 @@ data class Palette(
             tick = c("#3A4048"), tickMajor = c("#9AA4B2"), green = c("#5CCB7E"), orange = c("#F0A04B"),
             red = c("#F0645A"), rainLight = c("#A9C6F6"), rainHeavy = c("#2F6BFF"), icon = c("#7FD3B5"),
         )
+        /** Dark enough on white to read in sunlight: green, orange and red are all at least 6 to 1. */
         val DAY = Palette(
-            bg = c("#FFFFFF"), line = c("#E1E5EA"), text = c("#000000"), muted = c("#5C6570"),
-            tick = c("#CBD1D8"), tickMajor = c("#2A2F36"), green = c("#1E8E4A"), orange = c("#C9670F"),
-            red = c("#CC3326"), rainLight = c("#C9DAF5"), rainHeavy = c("#1B47B8"), icon = c("#138A6A"),
+            bg = c("#FFFFFF"), line = c("#E1E5EA"), text = c("#000000"), muted = c("#3A424B"),
+            tick = c("#9AA4B0"), tickMajor = c("#2A2F36"), green = c("#0F6B33"), orange = c("#A84400"),
+            red = c("#B3261A"), rainLight = c("#7FA6E8"), rainHeavy = c("#1B47B8"), icon = c("#0E6B52"),
         )
 
         /** Power zone fills, Z1 to Z7, the same by day and by night, with black ink on them. */

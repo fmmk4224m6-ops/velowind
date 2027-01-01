@@ -35,7 +35,7 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
 |---|---|
 | Wind gauge (WIND) | Tick ring with the wind speed in the middle. An arc and dot run from your heading (top) to where the wind comes from. |
 | Headwind / tailwind | How much of the wind is against you or behind you. |
-| Wind speed | Wind speed, coloured headwind/tailwind. |
+| Total wind speed (TOTAL WIND) | The whole wind, no colour. |
 | Rain next 2 h (RAIN 2 H) | One bar per 15 minutes, darker blue for heavier rain, with clock times and "Starts in N min". |
 | Next rain | Minutes until rain. |
 | Sunset | Sunset time, with the daylight left. |
@@ -88,6 +88,14 @@ It started as a free, more modern replacement for a paid wind app plus Windy.
 - **Route forecast:** standard header, crosswind as a white bar, distance and arrival time at the middle and end, rain strip in short fields.
 - **Waiting:** a dimmed "--" in the number's place.
 - **Efficiency:** two reused pictures per field, unchanged frames not sent (resent every 30 s), heading smoothed and held under 5 km/h, last weather kept for 30 min across restarts, preview flag per drawing thread.
+
+## Version 10 (design review, January 2027)
+
+- **Honest age:** `FieldState.of` drops a forecast after 2 h; `Palette.age` tells every field. Rain needs a forecast that reaches 2 h ahead (`Weather.knowsRain`); 5 hours are downloaded, 2 are shown, and the first bar is always now.
+- **Layout by field size only:** the second value is under the title, or bottom left in low fields across the whole screen. Live numbers pass `sizeFor`, so they keep their size when they gain a digit.
+- **Day colours** are at least 6 to 1 on white for orange, green and red.
+- **Wind gauge** has its own half-width layout. **Route forecast** shows the road ahead only (`RouteChart.ahead`), with HEAD, TAIL and CROSS written in the chart. Both replace the version 9 drawings.
+- **Total wind speed** has no colour. The chance of rain is no longer shown.
 
 ## Build, release and update
 

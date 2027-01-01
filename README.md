@@ -8,8 +8,9 @@ Weather for cycling, as data fields on the Hammerhead Karoo 3.
 |---|---|
 | Wind gauge | Wind speed in the middle of a tick ring. An arc and dot show where the wind hits you, from your heading at the top. Orange = headwind, green = tailwind. Gusts beside it on wide fields. |
 | Headwind / tailwind | One number: how much of the wind is against you (orange) or behind you (green), in km/h. |
-| Wind speed | One number: wind speed in km/h, orange or green as above. |
-| Rain next 2 h | Pill bars for each 15 minutes, darker blue for heavier rain, with clock times. "Starts in N min" turns orange under 30 min and red under 15. |
+| Total wind speed | One number: the whole wind in km/h, whatever its direction. No colour, because orange and green mean head and tail. |
+| Rain next 2 h | "30 min" under RAIN IN, orange under 30 min and red under 15, with the total in mm. Below it a bar for each 15 minutes, darker blue for heavier rain. |
+| Route forecast (WIND AHEAD) | Wind and rain on the road still ahead, starting where you are, with the distance to go and your arrival time. |
 
 ### Double fields
 
@@ -36,7 +37,7 @@ Forecasts give the wind 10 m above the ground. Velowind shows about 65% of it, r
 
 ### Karoo look
 
-Every field uses the Karoo's layout: icon top left, title top right, main number bottom right, in the Karoo's font (IBM Plex Sans Condensed). Numbers fill the field like the Karoo's. A second value sits bottom left as a small label (GUST, AIR, ETA) over its number; in narrow fields it moves up under the title so the main number keeps its size. Where the wind is paired with speed or power, a small arrow shows where it blows. Long titles wrap onto two lines, like the Karoo's own.
+Every field uses the Karoo's layout: icon top left, title top right, main number bottom right, in the Karoo's font (IBM Plex Sans Condensed). Numbers fill the field like the Karoo's. A second value sits under the title with a small label (GUST, AIR, ETA). Only in low fields across the whole screen does it stand bottom left. The field's size decides this, never the value, so nothing moves while you ride. Where the wind is paired with speed or power, a small arrow shows where it blows. Long titles wrap onto two lines, like the Karoo's own.
 
 The idea of pairing two values in one field comes from [Karoo Doppio](https://github.com/alex-sysmetica/karoo-doppio); Velowind's double fields are its own design and code.
 
@@ -46,7 +47,7 @@ Colours follow the Karoo's day/night mode.
 
 - The relative wind direction is worked out on the Karoo from its GPS heading every second, so it follows every turn without internet.
 - Weather comes from [Open-Meteo](https://open-meteo.com) (free for non-commercial use) every 10 minutes, or after 5 km. The Karoo downloads it over Wi-Fi or through the phone running the Hammerhead Companion app.
-- If there is no connection, the fields keep the last forecast.
+- Without a connection the fields keep the last forecast. After 30 minutes an orange clock takes the icon's place, with the time of that forecast where it fits. After 2 hours the weather shows "--" with that time: no "Dry" and no wind from a forecast that has run out. Sunset stays. The route forecast gets the clock after an hour.
 
 ## Install on the Karoo
 

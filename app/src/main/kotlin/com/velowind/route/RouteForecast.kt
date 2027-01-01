@@ -38,7 +38,21 @@ data class RouteChart(
     val etaSec: List<Long> = emptyList(),
     /** Offset from UTC on the route, for clock times. */
     val utcOffsetSeconds: Int = 0,
-)
+) {
+    /** Only the road ahead: starts where you are, with distances from there. */
+    fun ahead(): RouteChart {
+        if (distM.size < 2 || progressM <= 0) return this
+        val at = progressM.coerceAtMost(lengthM)
+        val i = distM.indexOfLast { it <= at }.coerceIn(0, distM.size - 2)
+        val f = ((at - distM[i]) / (distM[i + 1] - distM[i])).coerceIn(0.0, 1.0)
+        fun List<Double>.cut() = listOf(this[i] + (this[i + 1] - this[i]) * f) + drop(i + 1)
+        return RouteChart(
+            lengthM - at, 0.0, distM.cut().map { it - at }, headwindKmh.cut(), rainMm.cut(),
+            listOf(cross[if (f < 0.5) i else i + 1]) + cross.drop(i + 1),
+            if (etaSec.size == distM.size) etaSec.drop(i) else etaSec, utcOffsetSeconds,
+        )
+    }
+}
 
 object RouteForecast {
     const val POINTS = 16

@@ -5,10 +5,10 @@
     <string name="wind_gauge_description">Wind speed and where the wind hits you. Orange = headwind, green = tailwind.</string>
     <string name="headwind">Headwind / tailwind</string>
     <string name="headwind_description">How much of the wind is against you or behind you, in km/h.</string>
-    <string name="wind_speed">Wind speed</string>
-    <string name="wind_speed_description">Wind speed in km/h, coloured by headwind or tailwind.</string>
+    <string name="wind_speed">Total wind speed</string>
+    <string name="wind_speed_description">The whole wind in km/h, whatever its direction.</string>
     <string name="rain">Rain next 2 h</string>
-    <string name="rain_description">Rain in the next 2 hours with clock times. Darker blue = heavier rain.</string>
+    <string name="rain_description">Minutes until rain, and the next 2 hours as bars. Darker blue = heavier rain.</string>
     <string name="next_rain">Next rain</string>
     <string name="next_rain_description">Minutes until rain starts. Red under 15 min, orange under 30.</string>
     <string name="sunset">Sunset</string>
@@ -22,7 +22,7 @@
     <string name="humidity">Humidity</string>
     <string name="humidity_description">Relative humidity now.</string>
     <string name="route_forecast">Route forecast</string>
-    <string name="route_forecast_description">Wind and rain along your route, for the time you reach each part. Use a large field.</string>
+    <string name="route_forecast_description">Wind and rain on the road ahead, for the time you reach each part. Use a large field.</string>
     <string name="dbl_headwind_gust">Double · Headwind + gusts</string>
     <string name="dbl_headwind_gust_description">Headwind or tailwind now, with the gusts beside it.</string>
     <string name="dbl_rain">Double · Next rain + amount</string>
