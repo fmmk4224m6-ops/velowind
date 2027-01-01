@@ -52,4 +52,25 @@ class RouteTest {
         assertEquals(0.4, many[1].rainMm[1], 1e-9)
         assertEquals(1, RouteForecast.parse(one).size)
     }
+
+    @Test
+    fun aheadStartsWhereYouAre() {
+        val c = RouteChart(
+            lengthM = 3000.0, progressM = 1500.0, distM = listOf(0.0, 1000.0, 2000.0, 3000.0), headwindKmh = listOf(0.0, 10.0, 20.0, 30.0),
+            rainMm = listOf(0.0, 0.0, 1.0, 2.0), cross = listOf(false, false, true, false), etaSec = listOf(50, 50, 60, 70),
+        ).ahead()
+        assertEquals(1500.0, c.lengthM, 1e-9)
+        assertEquals(listOf(0.0, 500.0, 1500.0), c.distM)
+        assertEquals(listOf(15.0, 20.0, 30.0), c.headwindKmh)
+        assertEquals(listOf(0.5, 1.0, 2.0), c.rainMm)
+        assertEquals(listOf(true, true, false), c.cross)
+        assertEquals(listOf(50L, 60L, 70L), c.etaSec)
+    }
+
+    @Test
+    fun aheadKeepsTheWholeRouteAtTheStartAndSurvivesTheFinish() {
+        val c = RouteForecast.sample(0)
+        assertEquals(16, c.copy(progressM = 0.0).ahead().distM.size)
+        assertEquals(0.0, c.copy(progressM = c.lengthM).ahead().lengthM, 1e-9)
+    }
 }

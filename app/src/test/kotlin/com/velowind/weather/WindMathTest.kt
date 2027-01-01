@@ -72,4 +72,25 @@ class WindMathTest {
         val dry = w.copy(rain = slots.map { it.copy(mm = 0.0) })
         assertEquals(null, dry.minutesUntilRain(now))
     }
+
+    @Test
+    fun rainIsUnknownOnceTheForecastNoLongerReachesTwoHours() {
+        val start = 900_000L
+        val w = Weather(start * 1000, 0.0, 0.0, 10.0, 0.0, 15.0, 10.0, 8.0, (0 until 20).map { RainSlot(start + it * 900L, if (it == 9) 1.0 else 0.0) }, 0)
+        assertEquals(true, w.knowsRain(start))
+        assertEquals(null, w.minutesUntilRain(start)) // 2 h 15 min away: not on screen yet
+        assertEquals(105, w.minutesUntilRain(start + 1800))
+        assertEquals(start + 7200, w.rainAhead(start + 7200).first().time) // the first bar is always now
+        assertEquals(true, w.knowsRain(start + 12 * 900 + 899))
+        assertEquals(false, w.knowsRain(start + 13 * 900))
+    }
+
+    @Test
+    fun forecastGetsOldAndThenExpires() {
+        val w = Weather(1_000_000L, 0.0, 0.0, 10.0, 0.0, 15.0, 10.0, 8.0, emptyList(), 0)
+        assertEquals(false, w.isOld(1000 + 1800))
+        assertEquals(true, w.isOld(1000 + 1801))
+        assertEquals(false, w.isExpired(1000 + 7200))
+        assertEquals(true, w.isExpired(1000 + 7201))
+    }
 }

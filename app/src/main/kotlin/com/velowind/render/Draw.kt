@@ -8,7 +8,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import com.velowind.weather.RelativeWind
 import com.velowind.weather.Weather
+import com.velowind.ride.Pairs
 import com.velowind.weather.WindKind
+import com.velowind.weather.WindMath
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,7 +21,34 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Everything a field needs to draw itself. [rel] is null while there is no GPS heading (e.g. standing still). */
-data class FieldState(val weather: Weather?, val rel: RelativeWind?, val nowSec: Long, val preview: Boolean = false)
+data class FieldState(
+    val weather: Weather?, val rel: RelativeWind?, val nowSec: Long, val preview: Boolean = false,
+    /** The last forecast after it expired, when [weather] is null. Only sunset may still be read from it. */
+    val expired: Weather? = null,
+) {
+    /** The weather to read sunset from: it stays right all day. */
+    val sun: Weather? get() = weather ?: expired?.takeIf { w -> w.sunset?.let { nowSec < it + 3600 } == true }
+
+    /** The weather for rain fields: null when it does not reach 2 hours ahead. */
+    val rain: Weather? get() = weather?.takeIf { it.knowsRain(nowSec) }
+
+    /** What the fields should say about the forecast's age, null when it is fresh. */
+    val age: ForecastAge?
+        get() = when {
+            expired != null -> ForecastAge(Draw.clock(expired.fetchedAt / 1000, expired.utcOffsetSeconds), true)
+            weather != null && weather.isOld(nowSec) -> ForecastAge(Draw.clock(weather.fetchedAt / 1000, weather.utcOffsetSeconds), false)
+            else -> null
+        }
+
+    companion object {
+        /** Puts the forecast in [FieldState.weather], or in [FieldState.expired] once it is too old to show. */
+        fun of(weather: Weather?, heading: Double?, nowSec: Long): FieldState {
+            if (weather != null && weather.isExpired(nowSec)) return FieldState(null, null, nowSec, expired = weather)
+            val rel = if (weather != null && heading != null) WindMath.relative(weather.windSpeedKmh, weather.windFromDeg, heading) else null
+            return FieldState(weather, rel, nowSec)
+        }
+    }
+}
 
 object Draw {
     private val light: Typeface get() = Fonts.value
@@ -66,6 +95,12 @@ object Draw {
         if (title != null && (text == WAITING || text == NO_HEADING)) {
             val hd = header(c, w, h, p, icon, title)
             val room = h - hd.bottom - hd.pad * 0.3f
+            if (text == WAITING && p.age?.expired == true) {
+                val ns = hd.titleSize * 0.8f
+                val np = paint(p.orange, ns)
+                val note = listOf("No forecast since ${p.age.time}", "No data since ${p.age.time}", "Since ${p.age.time}", p.age.time).let { l -> l.firstOrNull { np.measureText(it) <= w - 2 * hd.pad } ?: l.last() }
+                c.drawText(note, hd.pad, hd.bottom + hd.pad * 0.3f + ns * 0.8f, np)
+            }
             val dp = paint(p.muted, (room * 1.0f).coerceAtLeast(MIN_TEXT), Fonts.value).apply { textAlign = Paint.Align.RIGHT }
             c.drawText("--", w - hd.pad, h - hd.pad * 0.55f, dp)
             return
@@ -129,6 +164,24 @@ object Draw {
         val value = rel?.main?.roundToInt()?.toString() ?: "--"
         val vp = paint(if (rel == null) p.muted else col, 10f, Fonts.value).apply { textAlign = Paint.Align.RIGHT }
         val wide = w > h * 1.5f
+        if (wide && w < FULL_WIDTH) {
+            // Half the screen: the ring on the left, the word and the number on the right.
+            val word = rel?.let { kindWord(it.kind) } ?: "WIND"
+            val pad = h * 0.06f
+            val r = min((h - 2 * pad) / 2, w * 0.27f)
+            ring(c, pad + r, h / 2f, r, p, rel)
+            val room = w - 3 * pad - 2 * r
+            val tp = fit(paint(p.text, 30f).apply { textAlign = Paint.Align.RIGHT }, word, room)
+            c.drawText(word, w - pad, pad + tp.textSize * 0.82f, tp)
+            p.age?.let {
+                val ap = fit(paint(p.orange, 22f, Fonts.label).apply { textAlign = Paint.Align.RIGHT }, it.time, room)
+                c.drawText(it.time, w - pad, pad + tp.textSize * 0.82f + ap.textSize * 1.1f, ap)
+            }
+            vp.textSize = h * 0.72f
+            fit(vp, if (value.length < 2) "00" else value, room)
+            c.drawText(value, w - pad, h - pad * 1.2f, vp)
+            return
+        }
         if (wide) {
             val hd = header(c, w, h, p, Icon.WIND, "Wind", iconBeside = true)
             val pad = hd.pad
@@ -155,10 +208,12 @@ object Draw {
         c.drawText(value, w - pad, h - pad * 0.55f, vp)
         if (rel != null) {
             val ls = maxOf(12f, hd.titleSize * 0.66f)
-            val word = when (rel.kind) { WindKind.HEAD -> "HEAD"; WindKind.TAIL -> "TAIL"; WindKind.CROSS -> "CROSS" }
+            val word = kindWord(rel.kind)
             drawLabel(c, pad, h - pad * 0.55f - vp.textSize * 0.08f, ls, word, paint(col, ls, Fonts.label).apply { letterSpacing = 0.04f }, rel.relativeAngle)
         }
     }
+
+    private fun kindWord(kind: WindKind) = when (kind) { WindKind.HEAD -> "HEAD"; WindKind.TAIL -> "TAIL"; WindKind.CROSS -> "CROSS" }
 
     /** Shrinks [paint]'s text size until [text] fits in [maxW] pixels (never below 10 px). */
     private fun fit(paint: Paint, text: String, maxW: Float): Paint {
@@ -196,6 +251,18 @@ object Draw {
         val lh = tp.textSize * 1.02f
         var y = pad + tp.textSize * 0.82f
         for (l in lines) { c.drawText(l, w - pad, y, tp); y += lh }
+        val age = p.age
+        if (age != null && !age.expired) {
+            // An old forecast: an orange clock takes the icon's place, with the time if there is room.
+            val ageColor = if (ink == p.text) p.orange else ink // black on a zone colour
+            val ap = paint(ageColor, tp.textSize * 0.72f, Fonts.label)
+            val free = w - 2 * pad - lines.first().let { tp.measureText(it) } - iconSize - pad * 1.2f
+            if (!iconBeside) {
+                Icons.draw(c, Icon.CLOCK, pad, pad, iconSize, ageColor)
+                if (ap.measureText(age.time) <= free) c.drawText(age.time, pad + iconSize + pad * 0.4f, pad + iconSize * 0.78f, ap)
+                return Header(pad, pad + lh * lines.size, tp.textSize)
+            }
+        }
         if (icon != null) {
             // Beside the title when something else (the wind ring) fills the top left.
             val ix = if (iconBeside) w - pad - widest * tp.textSize / ts - iconSize - pad * 0.5f else pad
@@ -218,13 +285,14 @@ object Draw {
 
     /**
      * A Karoo-style number field: header on top, the main value big and bottom right, and an
-     * optional second value bottom left. In narrow fields, or where it would squeeze the main
-     * value, the second value moves up under the title instead. [fill] paints the whole field
-     * (power zones), with black ink on it.
+     * optional second value under the title; in low fields across the whole screen it stands bottom
+     * left. Only the field's size decides which, so nothing moves while you ride. [fill] paints the whole field
+     * (power zones), with black ink on it. [sizeFor] is the text the number is sized for, so a
+     * live value keeps its size when it gains a digit.
      */
     fun number(
         c: Canvas, w: Int, h: Int, p: Palette, icon: Icon?, title: String, value: String, color: Int? = null,
-        second: Second? = null, fill: Int? = null,
+        second: Second? = null, fill: Int? = null, sizeFor: String = value,
     ) {
         if (fill != null) c.drawColor(fill) else background(c, p)
         val ink = if (fill != null) Color.BLACK else p.text
@@ -236,7 +304,7 @@ object Draw {
         // Size the number to the height left, then to the width.
         fun fitWidth(size: Float, width: Float): Float {
             vp.textSize = size
-            val vw = vp.measureText(value)
+            val vw = maxOf(vp.measureText(value), vp.measureText(sizeFor))
             return if (vw > width && vw > 0) size * width / vw else size
         }
         val tall = (room * 1.08f).coerceAtLeast(MIN_TEXT)
@@ -268,7 +336,7 @@ object Draw {
         lp.textSize = ls; sp.textSize = vs
         val sideW = maxOf(lp.measureText(label) + arrowW(ls), sp.measureText(shown)) + 2 * pillPad(vs) + pad * 0.8f
         val sideSize = fitWidth(tall, avail - sideW)
-        if (w >= NARROW && sideSize >= tall * 0.8f) {
+        if (w >= FULL_WIDTH && h < w * 0.5f) {
             vp.textSize = sideSize
             c.drawText(value, w - pad, baseline, vp)
             val boxW = sideW - pad * 0.8f
@@ -285,9 +353,9 @@ object Draw {
             return
         }
 
-        // Narrow: one line under the title ("27 GUST"), then the number below it at full width.
-        val ls2 = (hd.titleSize * 0.62f).coerceAtLeast(11f)
-        val vs2 = (hd.titleSize * 1.2f).coerceAtLeast(16f)
+        // One line under the title ("27 GUST"), then the number below it at full width.
+        val ls2 = (hd.titleSize * 0.74f).coerceAtLeast(16f)
+        val vs2 = (hd.titleSize * 1.35f).coerceAtLeast(20f)
         lp.textSize = ls2; sp.textSize = vs2
         val gap = vs2 * 0.18f
         val lineW = sp.measureText(shown) + (if (label.isEmpty()) 0f else gap + arrowW(ls2) + lp.measureText(label))
@@ -332,48 +400,33 @@ object Draw {
     }
 
     /**
-     * Rain in the next 2 hours. The minutes until rain are the big number (red under 15, orange
-     * under 30, green otherwise); the total and the chance of rain sit beside it. Bars get darker
-     * as the rain gets heavier and paler when it is less likely; the first one is "now".
+     * Rain in the next 2 hours. The answer comes first and big: "30 min" under RAIN IN (red under 15,
+     * orange under 30, green otherwise), "Now" or "Dry", with the total beside it. Bars get darker as
+     * the rain gets heavier; the first one is always now.
      */
     fun rain(c: Canvas, w: Int, h: Int, p: Palette, s: FieldState) {
-        val wx = s.weather ?: return message(c, w, h, p, WAITING, Icon.RAIN, "Rain 2 h")
+        val wx = s.rain ?: return message(c, w, h, p, WAITING, Icon.RAIN, "Rain")
         background(c, p)
-        val compact = w < 320
-        val hd = header(c, w, h, p, Icon.RAIN, "Rain 2 h")
-        val pad = hd.pad
-        val ls = maxOf(11f, hd.titleSize * 0.6f)
-        val ns = min((h - hd.bottom) * 0.36f, w * 0.2f).coerceAtLeast(MIN_TEXT)
-        val nb = hd.bottom + ns * 0.78f + pad * 0.15f
         val mins = wx.minutesUntilRain(s.nowSec)
-        val main = when (mins) { null -> "Dry"; 0 -> "Now"; else -> mins.toString() }
+        val hd = header(c, w, h, p, Icon.RAIN, when (mins) { null -> "Rain 2 h"; 0 -> "Rain"; else -> "Rain in" })
+        val pad = hd.pad
+        val ns = min((h - hd.bottom) * 0.46f, w * 0.24f).coerceAtLeast(MIN_TEXT)
+        val nb = hd.bottom + ns * 0.78f + pad * 0.15f
+        val main = when (mins) { null -> "Dry"; 0 -> "Now"; else -> "$mins min" }
         val vp = paint(soonColor(p, mins), ns, Fonts.value).apply { textAlign = Paint.Align.RIGHT }
+        fit(vp, main, w - 2 * pad)
         c.drawText(main, w - pad, nb, vp)
-        val lp = paint(p.muted, ls, Fonts.label).apply { letterSpacing = 0.04f }
-        if (mins != null && mins > 0) {
-            lp.textAlign = Paint.Align.RIGHT
-            c.drawText("MIN", w - pad - vp.measureText(main) - ls * 0.4f, nb, lp)
-            lp.textAlign = Paint.Align.LEFT
-        }
-        // Total and chance, bottom left of the number row.
-        val sp = paint(p.text, ns * 0.5f, Fonts.value)
-        val total = com.velowind.ride.Pairs.rainAheadMm(wx, s.nowSec)
-        val totalText = if (compact) com.velowind.ride.Pairs.mm(total) else "${com.velowind.ride.Pairs.mm(total)} mm"
-        val totalLabel = if (compact) "MM" else "IN 2 H"
-        c.drawText(totalLabel, pad, nb - sp.textSize * 0.9f, lp)
-        c.drawText(totalText, pad, nb, sp)
-        val chance = wx.rainChance(s.nowSec)
-        if (!compact && chance != null) {
-            val x2 = pad + maxOf(lp.measureText(totalLabel), sp.measureText(totalText)) + pad * 3.2f
-            c.drawText("CHANCE", x2, nb - sp.textSize * 0.9f, lp)
-            c.drawText("$chance%", x2, nb, sp)
+        if (mins != null) {
+            val total = Pairs.mm(Pairs.rainAheadMm(wx, s.nowSec)) + " mm"
+            val sp = paint(p.text, (ns * 0.5f).coerceAtLeast(18f), Fonts.value)
+            if (sp.measureText(total) + vp.measureText(main) + 3 * pad <= w) c.drawText(total, pad, nb, sp)
         }
 
-        val timeSize = (h * 0.07f).coerceIn(12f, 18f)
+        val timeSize = (h * 0.1f).coerceIn(16f, 24f)
         val chartTop = nb + pad * 0.9f
         val chartBottom = h - pad - timeSize * 1.3f
         val chartH = chartBottom - chartTop
-        val slots = wx.rain
+        val slots = wx.rainAhead(s.nowSec)
         if (slots.isEmpty() || chartH <= 0) return
         val gap = w * 0.018f
         val barW = (w - 2 * pad - gap * (slots.size - 1)) / slots.size
@@ -382,16 +435,14 @@ object Draw {
             val dry = slot.mm < Weather.RAIN_THRESHOLD_MM
             val f = (slot.mm / HEAVY_MM).toFloat().coerceIn(0f, 1f)
             val bh = if (dry) min(barW * 0.4f, chartH * 0.15f) else maxOf(min(barW, chartH * 0.3f), chartH * (0.15f + 0.85f * f))
-            bar.color = if (dry) p.line else Palette.mix(p.rainLight, p.rainHeavy, 0.25f + 0.75f * f)
-            if (!dry && slot.chancePct != null) bar.alpha = (255 * (0.35f + 0.65f * slot.chancePct / 100f)).roundToInt().coerceIn(0, 255)
+            bar.color = if (dry) p.tick else Palette.mix(p.rainLight, p.rainHeavy, 0.25f + 0.75f * f)
             val x = pad + i * (barW + gap)
             val r = min(barW / 2, bh / 2)
             c.drawRoundRect(RectF(x, chartBottom - bh, x + barW, chartBottom), r, r, bar)
         }
-        // "now", then clock times under the chart.
+        // "now", then clock times under the middle and the end.
         val n = slots.size
-        val marks = if (compact) listOf(0, n / 2, n) else (0..n step 2).toList()
-        for (i in marks) {
+        for (i in listOf(0, n / 2, n)) {
             val t = if (i < n) slots[i].time else slots.last().time + 900
             val tp = if (i == 0) paint(p.text, timeSize, Fonts.label) else paint(p.muted, timeSize)
             tp.textAlign = when (i) { 0 -> Paint.Align.LEFT; n -> Paint.Align.RIGHT; else -> Paint.Align.CENTER }
@@ -407,6 +458,6 @@ object Draw {
     private const val MIN_TEXT = 14f
     const val WAITING = "Waiting…"
     const val NO_HEADING = "No heading"
-    /** Below this width (in pixels) a field counts as narrow: three across the Karoo's screen. */
-    private const val NARROW = 200
+    /** From this width (in pixels) a field spans the Karoo's screen. */
+    private const val FULL_WIDTH = 400
 }

@@ -13,16 +13,17 @@ import kotlin.math.roundToInt
 /** Sunset time, with the daylight left beside it. Orange when less than an hour of light is left. */
 class SunsetField(ext: String, repo: WeatherRepository) : BitmapField(ext, "sunset", repo) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather
+        val wx = state.sun
         val sunset = wx?.sunset ?: return Draw.message(canvas, w, h, palette, Draw.WAITING, Icon.SUN, "Sunset")
         val left = sunset - state.nowSec
         val second = if (left <= 0) Second("", "dark", "dark", palette.orange) else Second(Pairs.hm(left), "left")
         val color = if (left in 1L until 3600L) palette.orange else null
-        Draw.number(canvas, w, h, palette, Icon.SUN, "Sunset", Draw.clock(sunset, wx.utcOffsetSeconds), color, second)
+        // Sunset stays right all day, so the forecast's age says nothing here.
+        Draw.number(canvas, w, h, palette.copy(age = null), Icon.SUN, "Sunset", Draw.clock(sunset, wx.utcOffsetSeconds), color, second)
     }
 
     /** Minutes of daylight left. */
-    override fun value(state: FieldState) = state.weather?.sunset?.let { ((it - state.nowSec) / 60).coerceAtLeast(0).toDouble() }
+    override fun value(state: FieldState) = state.sun?.sunset?.let { ((it - state.nowSec) / 60).coerceAtLeast(0).toDouble() }
 }
 
 /** UV index: green 0–2, orange 3–5, red 6 and above. */
@@ -83,7 +84,7 @@ class HumidityField(ext: String, repo: WeatherRepository) : BitmapField(ext, "hu
 /** Minutes until rain: red under 15, orange under 30, green otherwise. The clock time it starts sits beside it. */
 class NextRainField(ext: String, repo: WeatherRepository) : BitmapField(ext, "next-rain", repo) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather ?: return Draw.message(canvas, w, h, palette, Draw.WAITING, Icon.RAIN, "Next rain")
+        val wx = state.rain ?: return Draw.message(canvas, w, h, palette, Draw.WAITING, Icon.RAIN, "Next rain")
         val mins = wx.minutesUntilRain(state.nowSec)
         val color = Draw.soonColor(palette, mins)
         when (mins) {
@@ -96,5 +97,5 @@ class NextRainField(ext: String, repo: WeatherRepository) : BitmapField(ext, "ne
         }
     }
 
-    override fun value(state: FieldState) = state.weather?.minutesUntilRain(state.nowSec)?.toDouble()
+    override fun value(state: FieldState) = state.rain?.minutesUntilRain(state.nowSec)?.toDouble()
 }

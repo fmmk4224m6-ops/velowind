@@ -51,8 +51,7 @@ abstract class BitmapField(
         }
         val weather = repo.weather.value
         val heading = repo.heading.value
-        val rel = if (weather != null && heading != null) WindMath.relative(weather.windSpeedKmh, weather.windFromDeg, heading) else null
-        return FieldState(weather, rel, now / 1000)
+        return FieldState.of(weather, heading, now / 1000)
     }
 
     private val ticker = flow {
@@ -94,7 +93,8 @@ abstract class BitmapField(
                 bitmap.eraseColor(0)
                 drawingPreview.set(config.preview)
                 try {
-                    draw(Canvas(bitmap), w, h, Palette.forContext(context), currentState(config.preview))
+                    val state = currentState(config.preview)
+                    draw(Canvas(bitmap), w, h, Palette.forContext(context).copy(age = state.age), state)
                 } finally {
                     drawingPreview.set(false)
                 }

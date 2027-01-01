@@ -22,6 +22,8 @@ class RouteRepository(private val karoo: KarooSystemService, private val scope: 
     @Volatile private var forecasts: List<PointForecast>? = null
     @Volatile private var forecastKey: String? = null
     @Volatile private var fetchedAt = 0L
+    /** When the forecast on screen came in, epoch ms. */
+    @Volatile private var receivedAt = 0L
     @Volatile private var fetching = false
     @Volatile private var distanceToDestinationM: Double? = null
     @Volatile private var avgSpeedMs: Double? = null
@@ -80,6 +82,7 @@ class RouteRepository(private val karoo: KarooSystemService, private val scope: 
             if (routeKey == key && parsed.size == pts.size) {
                 forecasts = parsed
                 forecastKey = key
+                receivedAt = System.currentTimeMillis()
             }
         }
     }
@@ -89,6 +92,9 @@ class RouteRepository(private val karoo: KarooSystemService, private val scope: 
         forecasts == null || forecastKey != routeKey -> Status.LOADING
         else -> Status.READY
     }
+
+    /** When the forecast came in (epoch seconds) once it is over an hour old, for the field to show. */
+    fun oldSince(nowSec: Long): Long? = (receivedAt / 1000).takeIf { forecasts != null && nowSec - it > OLD_SEC }
 
     fun chart(nowSec: Long): RouteChart? {
         val l = line ?: return null
@@ -102,6 +108,7 @@ class RouteRepository(private val karoo: KarooSystemService, private val scope: 
 
     companion object {
         const val REFRESH_MS = 30 * 60 * 1000L
+        private const val OLD_SEC = 3600L
         /** 25 km/h, used until the ride has a real average speed. */
         const val DEFAULT_SPEED_MS = 25 / 3.6
     }

@@ -20,7 +20,7 @@ data class Weather(
     val gustKmh: Double,
     val temperatureC: Double,
     val feelsLikeC: Double,
-    /** Next 2 hours in 15-minute slots. */
+    /** Next hours in 15-minute slots: more than the 2 hours shown, so it lasts a while without signal. */
     val rain: List<RainSlot>,
     /** Offset from UTC at the forecast location, so times can be shown in local time. */
     val utcOffsetSeconds: Int,
@@ -32,9 +32,21 @@ data class Weather(
     /** European air quality index (0 = clean, 100+ = extremely poor), from a second request. */
     val aqi: Int? = null,
 ) {
-    /** Minutes until rain starts, 0 if it is raining now, null if dry for the whole forecast. */
+    /** The 15-minute slots for the next 2 hours, starting with the one that is now. */
+    fun rainAhead(nowEpochSec: Long): List<RainSlot> = rain.filter { it.time + SLOT_SEC > nowEpochSec }.take(SHOWN_SLOTS)
+
+    /** False when the forecast no longer reaches 2 hours ahead. Nothing can be said about rain then, not even "dry". */
+    fun knowsRain(nowEpochSec: Long): Boolean = rainAhead(nowEpochSec).size >= SHOWN_SLOTS
+
+    /** Old enough to say from when it is, after [OLD_SEC]. */
+    fun isOld(nowEpochSec: Long): Boolean = nowEpochSec - fetchedAt / 1000 > OLD_SEC
+
+    /** Too old to show, after [EXPIRED_SEC]: the wind may have turned since. */
+    fun isExpired(nowEpochSec: Long): Boolean = nowEpochSec - fetchedAt / 1000 > EXPIRED_SEC
+
+    /** Minutes until rain starts, 0 if it is raining now, null if dry for the next 2 hours. */
     fun minutesUntilRain(nowEpochSec: Long): Int? {
-        val first = rain.firstOrNull { it.mm >= RAIN_THRESHOLD_MM && it.time + 15 * 60 > nowEpochSec } ?: return null
+        val first = rainAhead(nowEpochSec).firstOrNull { it.mm >= RAIN_THRESHOLD_MM } ?: return null
         return (((first.time - nowEpochSec).coerceAtLeast(0)) / 60).toInt()
     }
 
@@ -43,7 +55,7 @@ data class Weather(
      * forecast, or among all of them when it stays dry. Null when the forecast has no chance.
      */
     fun rainChance(nowEpochSec: Long): Int? {
-        val ahead = rain.filter { it.time + 15 * 60 > nowEpochSec }
+        val ahead = rainAhead(nowEpochSec)
         val wet = ahead.filter { it.mm >= RAIN_THRESHOLD_MM }
         return (wet.ifEmpty { ahead }).mapNotNull { it.chancePct }.maxOrNull()
     }
@@ -52,12 +64,18 @@ data class Weather(
         /** Less than this per 15 minutes is treated as dry. */
         const val RAIN_THRESHOLD_MM = 0.1
 
+        private const val SLOT_SEC = 15 * 60
+        /** Slots on screen: 2 hours. */
+        const val SHOWN_SLOTS = 8
+        const val OLD_SEC = 30 * 60
+        const val EXPIRED_SEC = 2 * 3600
+
         fun url(lat: Double, lng: Double): String =
             "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f".format(java.util.Locale.US, lat, lng) +
                 "&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature,relative_humidity_2m,uv_index" +
                 "&daily=sunrise,sunset&forecast_days=1" +
-                "&minutely_15=precipitation&forecast_minutely_15=8" +
-                "&hourly=precipitation_probability&forecast_hours=4" +
+                "&minutely_15=precipitation&forecast_minutely_15=20" +
+                "&hourly=precipitation_probability&forecast_hours=6" +
                 "&wind_speed_unit=kmh&timeformat=unixtime&timezone=auto"
 
         fun airQualityUrl(lat: Double, lng: Double): String =
@@ -116,7 +134,7 @@ data class Weather(
             val mm = listOf(0.0, 0.0, 0.2, 0.6, 1.4, 1.9, 0.8, 0.2)
             val chance = listOf(20, 20, 40, 55, 75, 80, 70, 50)
             return Weather(
-                now, 0.0, 0.0, 12.0, 80.0, 18.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v, chance[i]) }, 0,
+                now * 1000, 0.0, 0.0, 12.0, 80.0, 18.0, 12.0, 9.0, mm.mapIndexed { i, v -> RainSlot(start + i * 900L, v, chance[i]) }, 0,
                 humidityPct = 72.0, uvIndex = 2.0, sunrise = now - 6 * 3600, sunset = now + 6720, aqi = 18,
             )
         }

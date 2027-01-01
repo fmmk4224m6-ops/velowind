@@ -31,12 +31,11 @@ class HeadwindField(ext: String, repo: WeatherRepository) : BitmapField(ext, "he
     }
 }
 
-/** Single number: wind speed, coloured orange for headwind and green for tailwind. */
+/** Single number: the whole wind, whatever its direction. No colour, because orange and green mean head and tail. */
 class WindSpeedField(ext: String, repo: WeatherRepository) : BitmapField(ext, "wind-speed", repo) {
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) {
-        val wx = state.weather ?: return Draw.message(canvas, w, h, palette, Draw.WAITING, Icon.WIND, "Wind speed")
-        val color = state.rel?.let { Draw.kindColor(palette, it.kind) }
-        Draw.number(canvas, w, h, palette, Icon.WIND, "Wind speed", wx.windSpeedKmh.roundToInt().toString(), color)
+        val wx = state.weather ?: return Draw.message(canvas, w, h, palette, Draw.WAITING, Icon.WIND, "Total wind")
+        Draw.number(canvas, w, h, palette, Icon.WIND, "Total wind", wx.windSpeedKmh.roundToInt().toString())
     }
 
     override fun value(state: FieldState) = state.weather?.windSpeedKmh
@@ -47,5 +46,5 @@ class RainField(ext: String, repo: WeatherRepository) : BitmapField(ext, "rain",
     override fun draw(canvas: Canvas, w: Int, h: Int, palette: Palette, state: FieldState) =
         Draw.rain(canvas, w, h, palette, state)
 
-    override fun value(state: FieldState) = state.weather?.minutesUntilRain(state.nowSec)?.toDouble()
+    override fun value(state: FieldState) = state.rain?.minutesUntilRain(state.nowSec)?.toDouble()
 }
